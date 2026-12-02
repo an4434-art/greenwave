@@ -685,8 +685,22 @@ function finish(win){
 // End the finish operation.
 }
 // Horns | Synthesize short sounds in the browser without loading audio files.
-// Track the audio device, shared output gain, and the next allowed horn time.
-let hornContext=null, hornOutput=null, nextHorn=0;
+// Track the audio device and shared output gain.
+let hornContext=null, hornOutput=null;
+// Give each waiting vehicle its own timer and pitch without retaining departed vehicles.
+const vehicleHorns=new WeakMap();
+// Track active horn end times to cap simultaneous sounds.
+let hornEnds=[];
+// Keep audio randomness independent from traffic generation.
+let hornSeed=347;
+// Generate repeatable variation in horn timing and pitch from a separate seed.
+function hornRandom(){
+  // Advance the audio seed without consuming a traffic random sample.
+  hornSeed=(Math.imul(1664525,hornSeed)+1013904223)>>>0;
+  // Normalize to a number between zero and one.
+  return hornSeed/4294967296;
+// End audio random generation.
+}
 // Enable sound by default and restore the player's mute preference when available.
 let hornSound=true;
 // Read the stored toggle without requiring browser storage.
@@ -713,49 +727,91 @@ function enableHorns(){
   hornOutput.gain.value=mode==='running'?1:0;
 // End audio setup.
 }
-// Play at most one horn at a time when traffic is waiting.
+// Trigger the independent horns of vehicles currently waiting in traffic.
 function updateHorns(){
-  // Skip sound outside active play, with no queues, or if audio is unavailable.
-  if(!hornSound||mode!=='running'||waiting===0||hornContext?.state!=='running')return;
-  // Use the audio clock so spacing stays consistent across rendering frames.
-  const now=hornContext.currentTime;
-  // Wait until the previous horn and its quiet interval have passed.
-  if(now<nextHorn)return;
-  // Convert the gridlock meter into a number between zero and one.
-  const intensity=risk/100;
-  // Raise peak gain with the risk meter while keeping the maximum bounded.
-  const peak=.012+.078*intensity;
-  // Shorten the quiet interval as the queues become more urgent.
-  nextHorn=now+3.4-2.3*intensity;
-  // Use one gain envelope for the two tones that make up the horn.
-  const envelope=hornContext.createGain();
-  // Start near silence to avoid a sharp click.
-  envelope.gain.setValueAtTime(.0001,now);
-  // Bring the horn quickly to the risk-dependent volume.
-  envelope.gain.linearRampToValueAtTime(peak,now+.025);
-  // Fade the horn back down over a short burst.
-  envelope.gain.exponentialRampToValueAtTime(.0001,now+.28);
-  // Route the envelope through the shared mute and pause control.
-  envelope.connect(hornOutput);
-  // Use two nearby pitches to suggest a vehicle horn.
-  for(const pitch of [310,392]){
-    // Create a short triangle tone for this pitch.
-    const tone=hornContext.createOscillator();
-    // Keep the waveform soft compared with a square wave.
-    tone.type='triangle';
-    // Set the tone's pitch in hertz.
-    tone.frequency.value=pitch;
-    // Connect the tone to the common envelope.
-    tone.connect(envelope);
-    // Release the tone and its envelope once playback finishes.
-    tone.onended=()=>{tone.disconnect();envelope.disconnect();};
-    // Start this tone on the same audio clock as the other pitch.
-    tone.start(now);
-    // End promptly after the gain has faded.
-    tone.stop(now+.29);
-  // End the horn's tone loop.
+  // Skip sound outside active play or if audio is unavailable.
+  if(!hornSound||mode!=='running'||hornContext?.state!=='running')return;
+  // Read the audio clock for playback and the risk meter for urgency.
+  const now=hornContext.currentTime, intensity=risk/100;
+  // Release voice slots after their sounds have finished.
+  hornEnds=hornEnds.filter(end=>end>now);
+  // Keep entrance queue membership available without rescanning the queue for each vehicle.
+  const entranceQueue=new Set(boundary);
+  // Visit queued vehicles on the map and at the entrances.
+  for(const vehicle of [...cars,...boundary]){
+    // Only stopped map traffic and vehicles still outside the map can honk.
+    if(!vehicle.stopped&&!entranceQueue.has(vehicle)){
+      // A vehicle that moves off should wait again before honking in its next queue.
+      vehicleHorns.delete(vehicle);
+      // Skip vehicles already in motion.
+      continue;
+    // End the moving-vehicle check.
+    }
+    // Retrieve the horn timing for this particular driver.
+    let horn=vehicleHorns.get(vehicle);
+    // Stagger first honks and choose a pitch that reflects the vehicle type.
+    if(!horn){
+      // Give trucks a lower horn and bikes a higher one.
+      const base=vehicle.type==='truck'?185:vehicle.type==='bike'?505:325;
+      // Offset each driver's first reaction and vary the pitch within its type.
+      horn={next:elapsed+(.25+hornRandom()*2.6)*(1-.5*intensity), pitch:base*(.88+hornRandom()*.24)};
+      // Keep the next honk and pitch associated with this vehicle.
+      vehicleHorns.set(vehicle,horn);
+    // End first-honk scheduling.
+    }
+    // Let drivers overlap while keeping the number of active sounds bounded.
+    if(elapsed<horn.next||hornEnds.length>=5)continue;
+    // Schedule this driver's next honk with a variable pause that shortens as risk rises.
+    horn.next=elapsed+(2.4+hornRandom()*4.2)*(1-.55*intensity);
+    // Play a short burst from this vehicle's horizontal location.
+    playHorn(vehicle,horn.pitch,now,intensity);
+  // End the waiting-vehicle loop.
   }
-// End horn playback.
+// End independent horn scheduling.
+}
+// Synthesize one spatialized horn from the supplied driver and vehicle.
+function playHorn(vehicle,pitch,now,intensity){
+  // Vary duration so nearby honks do not all cut off at the same moment.
+  const duration=.13+hornRandom()*.19;
+  // Raise each horn's peak with risk and bound it for overlapping playback.
+  const peak=(.006+.026*intensity)*(.85+hornRandom()*.15);
+  // Record when this sound will stop occupying a voice slot.
+  hornEnds.push(now+duration+.01);
+  // Assemble the oscillator and its volume envelope.
+  const tone=hornContext.createOscillator(), envelope=hornContext.createGain();
+  // Give truck horns a different texture from cars and bikes.
+  tone.type=vehicle.type==='truck'?'sawtooth':'triangle';
+  // Reuse the driver's assigned pitch for successive honks.
+  tone.frequency.value=pitch;
+  // Fade in quickly, then taper to silence without a sharp click.
+  envelope.gain.setValueAtTime(.0001,now);
+  // Scale the attack to the risk-dependent peak.
+  envelope.gain.linearRampToValueAtTime(peak,now+.02);
+  // Complete the fade before stopping the oscillator.
+  envelope.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  // Send the tone through its envelope before mixing it with the other horns.
+  tone.connect(envelope);
+  // Use stereo positioning when the browser supports a panner.
+  const panner=hornContext.createStereoPanner?.();
+  // Use the vehicle's travel position or vertical road center as its horizontal location.
+  const x=vehicle.axis===0?(vehicle.dir===1?vehicle.p:W-vehicle.p):xs[vehicle.road];
+  // Route the horn to the shared output, with left/right placement when supported.
+  if(panner){
+    // Limit the pan to keep vehicles audible on both sides.
+    panner.pan.value=Math.max(-.8,Math.min(.8,x/W*2-1));
+    // Route the envelope through the panner first.
+    envelope.connect(panner);
+    // Connect the panned horn to the common mute control.
+    panner.connect(hornOutput);
+  // Fall back to centered audio when the browser offers no panner.
+  }else envelope.connect(hornOutput);
+  // Release all of this horn's nodes when the oscillator stops.
+  tone.onended=()=>{tone.disconnect();envelope.disconnect();panner?.disconnect();};
+  // Start the horn immediately on the audio clock.
+  tone.start(now);
+  // Stop playback shortly after the envelope reaches silence.
+  tone.stop(now+duration+.01);
+// End single vehicle horn playback.
 }
 // Input and animation | Bind player controls and run the update loop.
 // Route the overlay's main button according to the current mode.
