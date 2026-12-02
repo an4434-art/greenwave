@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Time traffic lights and keep a growing city moving.">
+<title>Greenwave — Traffic Control</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1318;--panel:#121d24;--line:#2a3a42;--muted:#a3b6be;--green:#b9fa83;--red:#ff8a76;--ink:#f0f5eb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif}button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #fff;outline-offset:4px}
+.shell{max-width:1420px;margin:auto;padding:26px clamp(14px,4vw,56px) 35px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:27px;gap:12px}.brand{display:flex;align-items:center;gap:11px;font-weight:850;letter-spacing:.12em}.logo{display:grid;grid-template-columns:repeat(2,6px);gap:3px;padding:9px;border:1px solid #57734d;border-radius:8px;background:#223328}.logo i{width:6px;height:6px;background:var(--green);border-radius:2px}.logo i:last-child{opacity:.35}.top small{color:var(--muted);letter-spacing:.11em;font:12px ui-monospace,monospace}
+.title{display:flex;justify-content:space-between;align-items:end;gap:15px;margin-bottom:21px}.eyebrow,.label{color:var(--muted);font:700 13px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}.eyebrow{color:var(--green)}h1{font-size:clamp(35px,5vw,64px);line-height:.96;letter-spacing:-.066em;margin:7px 0 0}h2{font-size:20px;margin:0;letter-spacing:-.025em}.controls{display:flex;gap:8px}.quiet,.primary{padding:10px 14px;border-radius:7px;font-weight:750;white-space:nowrap}.quiet{border:1px solid var(--line);color:var(--ink);background:var(--panel)}.quiet:hover{background:#25353b}.primary{border:1px solid var(--green);color:#172413;background:var(--green)}.primary:hover{background:#d4ffb0}[hidden]{display:none!important}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 274px;gap:15px;align-items:start}.card{border:1px solid var(--line);border-radius:11px;background:var(--panel);overflow:hidden}.maphead,.mapfoot{display:flex;gap:10px 18px;align-items:center;justify-content:space-between;padding:13px 16px}.maphead strong{font-size:15px}.mono{font-family:ui-monospace,monospace;color:var(--muted);font-size:13px}.map{position:relative;aspect-ratio: 820 / 570;background:#172728;overflow:hidden}canvas{display:block;width:100%;height:100%}.lights{position:absolute;inset:0;pointer-events:none}.signal{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);width:clamp(26px,4.5vw,42px);height:clamp(26px,4.5vw,42px);display:grid;place-items:center;border:1px solid #577565;border-radius:50%;background:#13221f;color:var(--green);box-shadow:0 2px 8px #08120eaa;font-size:clamp(16px,2.4vw,24px);line-height:1;font-weight:900;padding:0}.signal:hover{background:#314637;border-color:var(--green)}.signal.amber{color:#ffcf6f;border-color:#ffcf6f}.signal.busy{box-shadow:0 0 0 3px #ff8a7666,0 2px 8px #08120eaa}.legend{display:flex;flex-wrap:wrap;gap:14px}.legend span{display:inline-flex;align-items:center;gap:6px}.swatch{width:8px;height:8px;border-radius:50%;background:var(--green)}.swatch.wait{background:var(--red)}
+.side{display:grid;gap:12px}.pane{padding:15px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:15px}.num{font:750 29px ui-monospace,monospace;letter-spacing:-.06em;margin-top:3px}.stats .label{font-size:11px}.meterHead{display:flex;justify-content:space-between;align-items:center;gap:10px}.track{height:7px;background:#25363e;border-radius:8px;overflow:hidden;margin:10px 0 6px}.fill{height:100%;width:0;background:var(--green);transition:width .2s,background .2s}.hint{color:var(--muted);font-size:13px;line-height:1.5;margin:9px 0 0}.help{display:grid;gap:10px;margin-top:12px}.tip{display:flex;gap:9px;align-items:start;color:#c2d0d3;font-size:14px;line-height:1.42}.tip b{color:var(--green);min-width:20px;font-family:ui-monospace,monospace}.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#09151565;padding:14px}.dialog{text-align:center;background:#111d23f5;border:1px solid #52695e;border-radius:12px;box-shadow:0 16px 55px #0007;padding:clamp(13px,3.1vw,28px);max-width:380px}.dialog h2{font-size:clamp(23px,4vw,35px);margin:4px 0;line-height:1.05}.dialog p{color:#c2d0d3;margin:10px 0 15px;line-height:1.4}.dialog .eyebrow{font-size:12px}.danger{color:var(--red)}
+@media(max-width:820px){.layout{grid-template-columns:1fr}.side{grid-template-columns:1fr 1fr}.instructions{grid-column:1/-1}.shell{padding-top:15px}.mapfoot{flex-wrap:wrap}.top{margin-bottom:21px}}@media(max-width:420px){.title{align-items:start;flex-direction:column}.top small{display:none}.maphead,.mapfoot,.pane{padding:10px}.side{gap:8px}.stats{gap:6px}.dialog p{font-size:13px}.dialog .primary{padding:6px 12px}}
+</style>
+</head>
+<body>
+<main class="shell">
+<header class="top"><div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>GREENWAVE</div><small>MUNICIPAL TRAFFIC CONTROL</small></header>
+<div class="title"><div><div class="eyebrow">Traffic operations</div><h1>Keep the city moving.</h1></div><div class="controls"><button class="quiet" id="pause" hidden>Pause</button><button class="quiet" id="restart" hidden>Restart</button></div></div>
+<div class="layout">
+<section class="card" aria-label="City map">
+<div class="maphead"><strong id="district">Old Town</strong><span class="mono" id="mapSize">2 × 2 GRID</span></div>
+<div class="map" id="map"><canvas id="city" width="820" height="570" aria-hidden="true"></canvas><div class="lights" id="lights"></div>
+<div class="overlay" id="overlay"><div class="dialog"><div class="eyebrow" id="dialogLabel">Shift briefing</div><h2 id="dialogTitle">Traffic control</h2><p id="dialogText">Switch the lights to clear queues. The city expands as your shift goes on.</p><button class="primary" id="action">Start shift</button></div></div></div>
+<div class="mapfoot mono"><div class="legend"><span><i class="swatch"></i>Green direction</span><span><i class="swatch wait"></i>Waiting cars</span></div><span>SPACE · PAUSE</span></div>
+</section>
+<aside class="side" aria-label="Traffic dashboard">
+<section class="card pane"><h2>Shift overview</h2><div class="stats"><div><div class="label">Wave</div><div class="num" id="wave">1/4</div></div><div><div class="label">Cleared</div><div class="num" id="cleared">0</div></div><div><div class="label">Waiting</div><div class="num" id="waiting">0</div></div><div><div class="label">Time left</div><div class="num" id="timer">0:30</div></div></div><p class="hint" id="best">Best shift · 0 cleared</p></section>
+<section class="card pane"><div class="meterHead"><h2>Gridlock risk</h2><span class="mono" id="riskText">0%</span></div><div class="track" role="meter" aria-label="Gridlock risk" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="meter"><div class="fill" id="riskBar"></div></div><p class="hint">Long queues raise risk. Clear them before it reaches 100%.</p></section>
+<section class="card pane instructions"><h2>How to play</h2><div class="help"><div class="tip"><b>↔</b><span>Click or tap a signal to swap between east–west and north–south green.</span></div><div class="tip"><b>↳</b><span>Give neighboring lights the same green direction to move a line of cars through.</span></div><div class="tip"><b>+</b><span>Survive four waves as the grid grows from 4 to 25 intersections.</span></div></div></section>
+</aside>
+</div>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const canvas = $('city');
+const ctx = canvas.getContext('2d');
+const W = 820, H = 570, ROAD = 40, LANE = 9, SPEED = 89;
+const stages = [
+  { name:'Old Town', size:2, length:30, pace:.90 },
+  { name:'Market District', size:3, length:35, pace:.69 },
+  { name:'Central Station', size:4, length:40, pace:.53 },
+  { name:'Metro Core', size:5, length:45, pace:.42 }
+];
+const palettes = [
+  ['#78917e','#577164','#3d564d'],['#a29173','#7b7057','#565440'],
+  ['#729192','#527277','#37565c'],['#8b8998','#686779','#4a4f65']
+];
+const carColors = ['#f2df98','#e8edf1','#95d3ed','#baf295','#b6a5eb'];
+const blockLayer = document.createElement('canvas');
+blockLayer.width = W;
+blockLayer.height = H;
+const bg = blockLayer.getContext('2d');
+let mode='ready', stage=0, elapsed=0, spawnTimer=0, cleared=0, risk=0, waiting=0;
+let cars=[], boundary=[], signals=[], xs=[], ys=[], last=0, best=0;
+try { best=Number(localStorage.getItem('greenwave-best')) || 0; } catch {}
+const random = (x,y) => {
+  const n = Math.sin(x*127.1+y*311.7)*43758.5453;
+  return n-Math.floor(n);
+};
+function polygon(g,points,color){
+  g.fillStyle=color;g.beginPath();g.moveTo(...points[0]);
+  for(const point of points.slice(1)) g.lineTo(...point);
+  g.closePath();g.fill();
+}
+function tree(x,y,s){
+  bg.fillStyle='#111f20a0';bg.beginPath();bg.ellipse(x+3,y+3,s+1,s*.65,0,0,Math.PI*2);bg.fill();
+  bg.fillStyle='#284f40';bg.beginPath();bg.arc(x,y,s,0,Math.PI*2);bg.fill();
+  bg.fillStyle='#46735a';bg.beginPath();bg.arc(x-2,y-2,s*.62,0,Math.PI*2);bg.fill();
+}
+function building(x,y,w,h,seed){
+  const [roof,face,side] = palettes[Math.floor(random(seed,9)*palettes.length)];
+  const rise=5+Math.floor(random(seed,2)*8);
+  bg.fillStyle='#101d20a0';bg.fillRect(x+4,y+4,w+rise,h+rise);
+  polygon(bg,[[x,y+h],[x+w,y+h],[x+w+rise,y+h+rise],[x+rise,y+h+rise]],face);
+  polygon(bg,[[x+w,y],[x+w+rise,y+rise],[x+w+rise,y+h+rise],[x+w,y+h]],side);
+  bg.fillStyle=roof;bg.fillRect(x,y,w,h);
+  bg.strokeStyle='#d1e2c627';bg.strokeRect(x+2,y+2,w-4,h-4);
+  bg.fillStyle='#192e3455';bg.fillRect(x+w*.56,y+h*.26,Math.min(w*.25,16),Math.min(h*.3,12));
+  if(w>26){bg.fillStyle='#c8d3ae66';for(let i=7;i<w-5;i+=8)bg.fillRect(x+i,y+h+3,3,2);}
+}
+function paintCity(){
+  bg.fillStyle='#203431';bg.fillRect(0,0,W,H);
+  const edgesX=[-ROAD/2,...xs,W+ROAD/2], edgesY=[-ROAD/2,...ys,H+ROAD/2];
+  for(let row=0;row<edgesY.length-1;row++){
+    for(let col=0;col<edgesX.length-1;col++){
+      const x=edgesX[col]+ROAD/2+5,y=edgesY[row]+ROAD/2+5;
+      const w=edgesX[col+1]-ROAD/2-5-x,h=edgesY[row+1]-ROAD/2-5-y;
+      if(w<16||h<16)continue;
+      const seed=row*9+col+20, park=random(seed,5)<.25;
+      bg.fillStyle=park?'#435d4a':'#58645b';bg.fillRect(x,y,w,h);
+      bg.fillStyle=park?'#2e4b3b':'#3e5149';bg.fillRect(x+3,y+3,w-6,h-6);
+      if(park){
+        bg.fillStyle='#879274';bg.fillRect(x+w*.48,y+3,3,h-6);bg.fillRect(x+3,y+h*.52,w-6,3);
+        for(let j=13;j<h-6;j+=20)for(let i=12;i<w-6;i+=24)tree(x+i+random(seed+i,j)*5,y+j,5+random(i,seed+j)*4);
+      }else{
+        const cols=Math.max(1,Math.floor(w/52)),rows=Math.max(1,Math.floor(h/49));
+        const bw=(w-12)/cols,bh=(h-12)/rows;
+        for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+          const px=x+7+i*bw,py=y+7+j*bh,k=seed*31+i+j*7;
+          if(random(k,1)<.14)tree(px+bw*.35,py+bh*.4,6);
+          else if(bw>16&&bh>16)building(px,py,bw-12,bh-13,k);
+        }
+      }
+    }
+  }
+  bg.fillStyle='#26343b';
+  for(const x of xs)bg.fillRect(x-ROAD/2,0,ROAD,H);
+  for(const y of ys)bg.fillRect(0,y-ROAD/2,W,ROAD);
+  bg.strokeStyle='#d8ba7085';bg.lineWidth=1;bg.setLineDash([8,9]);
+  for(const [axis,roads,cross,extent] of [[0,ys,xs,W],[1,xs,ys,H]]){
+    for(const road of roads){
+      let start=0;
+      for(const end of [...cross,extent+ROAD/2]){
+        bg.beginPath();
+        if(axis===0){bg.moveTo(start,road);bg.lineTo(end-ROAD/2,road);}
+        else{bg.moveTo(road,start);bg.lineTo(road,end-ROAD/2);}
+        bg.stroke();start=end+ROAD/2;
+      }
+    }
+  }
+  bg.setLineDash([]);
+  bg.fillStyle='#b0c4bf66';
+  for(const x of xs)for(const y of ys)for(let k=-14;k<=14;k+=7){
+    bg.fillRect(x+k,y-24,3,4);bg.fillRect(x+k,y+20,3,4);
+    bg.fillRect(x-24,y+k,4,3);bg.fillRect(x+20,y+k,4,3);
+  }
+}
+function buildGrid(){
+  const n=stages[stage].size;
+  xs=Array.from({length:n},(_,i)=>Math.round(W*(i+1)/(n+1)));
+  ys=Array.from({length:n},(_,i)=>Math.round(H*(i+1)/(n+1)));
+  $('lights').replaceChildren();
+  signals=ys.map((y,r)=>xs.map((x,c)=>{
+    const button=document.createElement('button');
+    button.className='signal';button.style.left=x/W*100+'%';button.style.top=y/H*100+'%';
+    const signal={x,y,r,c,phase:(r+c+stage)%2,hold:0,queue:0,button};
+    button.addEventListener('click',()=>{
+      if(mode!=='running'||signal.hold>0)return;
+      signal.phase=1-signal.phase;signal.hold=.65;updateSignal(signal);
+    });
+    $('lights').append(button);updateSignal(signal);
+    return signal;
+  }));
+  paintCity();
+  $('district').textContent=stages[stage].name;
+  $('mapSize').textContent=n+' × '+n+' GRID';
+}
+function updateSignal(s){
+  const glyph=s.hold>0?'·':s.phase===0?'↔':'↕';
+  if(s.button.textContent!==glyph)s.button.textContent=glyph;
+  s.button.classList.toggle('amber',s.hold>0);
+  s.button.classList.toggle('busy',s.queue>=3);
+  const label='Row '+(s.r+1)+', column '+(s.c+1)+'. '+(s.hold>0?'Changing':s.phase===0?'East–west green':'North–south green');
+  if(s.button.getAttribute('aria-label')!==label)s.button.setAttribute('aria-label',label);
+}
+function makeCar(){
+  const axis=Math.random()<.5?0:1,dir=Math.random()<.5?1:-1;
+  const road=Math.floor(Math.random()*xs.length);
+  return {axis,dir,road,p:-12,passed:0,crossing:false,stopped:false,color:carColors[Math.floor(Math.random()*carColors.length)]};
+}
+function laneKey(c){return c.axis+':'+c.dir+':'+c.road;}
+function admitCars(){
+  const tails=new Map();
+  for(const c of cars){const key=laneKey(c);tails.set(key,Math.min(tails.get(key)??Infinity,c.p));}
+  boundary=boundary.filter(c=>{
+    const key=laneKey(c);
+    if((tails.get(key)??Infinity)<8)return true;
+    tails.set(key,c.p);cars.push(c);return false;
+  });
+}
+function step(dt){
+  const config=stages[stage];
+  elapsed+=dt;spawnTimer-=dt;
+  while(spawnTimer<=0){
+    boundary.push(makeCar());
+    spawnTimer+=config.pace*(.62+Math.random()*.76);
+  }
+  admitCars();
+  const flat=signals.flat();
+  for(const s of flat){s.hold=Math.max(0,s.hold-dt);s.queue=0;}
+  cars.sort((a,b)=>b.p-a.p);
+  const leaders=new Map();
+  for(const car of cars){
+    const {axis,dir,road}=car;
+    const end=axis===0?W:H, positions=axis===0?xs:ys;
+    const key=laneKey(car),lead=leaders.get(key), index=dir===1?car.passed:positions.length-1-car.passed;
+    const s=axis===0?signals[road]?.[index]:signals[index]?.[road];
+    const center=s?(dir===1?positions[index]:end-positions[index]):Infinity;
+    let limit=lead?lead.p-19:Infinity;
+    if(s&&!car.crossing){
+      const green=s.phase===axis&&s.hold===0;
+      const room=limit>=center+27;
+      if(!green||!room)limit=Math.min(limit,center-26);
+      else if(car.p+SPEED*dt>center-26)car.crossing=true;
+    }
+    const next=Math.max(car.p,Math.min(car.p+SPEED*dt,limit));
+    car.stopped=next-car.p<SPEED*dt*.25;
+    car.p=next;
+    if(s&&car.stopped)s.queue++;
+    if(car.crossing&&car.p>=center+26){car.crossing=false;car.passed++;}
+    leaders.set(key,car);
+  }
+  cars=cars.filter(c=>{
+    if(c.p<=(c.axis===0?W:H)+15)return true;
+    cleared++;return false;
+  });
+  waiting=boundary.length+cars.filter(c=>c.stopped).length;
+  const severe=flat.reduce((sum,s)=>sum+Math.max(0,s.queue-2),0)+boundary.length;
+  const pressure=severe-Math.ceil(xs.length*.9);
+  risk=Math.max(0,Math.min(100,risk+dt*(pressure>0?Math.min(19,pressure*1.3):-8)));
+  for(const s of flat)updateSignal(s);
+  if(risk>=100){finish(false);return;}
+  if(elapsed>=config.length){
+    if(stage===stages.length-1){finish(true);return;}
+    stage++;mode='between';
+    setOverlay('District expansion',stages[stage].name,
+      cleared+' cars cleared so far. The next wave brings '+stages[stage].size**2+' intersections.','Next wave');
+  }
+}
+function drawCar(c,preview=false){
+  const horizontal=c.axis===0;
+  const p=c.dir===1?c.p:(horizontal?W:H)-c.p;
+  const across=(horizontal?ys:xs)[c.road]+c.dir*(horizontal?LANE:-LANE);
+  ctx.save();ctx.translate(horizontal?p:across,horizontal?across:p);
+  ctx.rotate(horizontal?(c.dir===1?0:Math.PI):c.dir*Math.PI/2);
+  ctx.fillStyle='#0d171dcc';ctx.fillRect(-7,-3,17,9);
+  ctx.fillStyle=c.stopped&&!preview?'#ff937e':c.color;
+  ctx.beginPath();ctx.roundRect(-8,-4,16,8,2);ctx.fill();
+  ctx.fillStyle='#253c48';ctx.fillRect(0,-3,3,6);
+  ctx.fillStyle='#fff2bd';ctx.fillRect(6,-3,2,2);ctx.fillRect(6,1,2,2);
+  ctx.restore();
+}
+function draw(){
+  ctx.drawImage(blockLayer,0,0);
+  for(const row of signals)for(const s of row){
+    const a=s.hold>0?'#ffcf6f':s.phase===0?'#b9fa83':'#ff8a76';
+    const b=s.hold>0?'#ffcf6f':s.phase===1?'#b9fa83':'#ff8a76';
+    ctx.fillStyle=a;ctx.fillRect(s.x-28,s.y+5,3,8);ctx.fillRect(s.x+25,s.y-13,3,8);
+    ctx.fillStyle=b;ctx.fillRect(s.x-13,s.y-28,8,3);ctx.fillRect(s.x+5,s.y+25,8,3);
+  }
+  if(mode==='ready'){
+    for(let i=0;i<16;i++)drawCar({axis:i%2,road:Math.floor(i/2)%2,dir:i%4<2?1:-1,p:32+random(i,4)*480,color:carColors[i%5]},true);
+  }
+  for(const c of cars)drawCar(c);
+}
+function updateHud(){
+  $('wave').textContent=(stage+1)+'/'+stages.length;
+  $('cleared').textContent=cleared;
+  $('waiting').textContent=waiting;
+  const time=mode==='between'?stages[stage].length:Math.max(0,Math.ceil(stages[stage].length-elapsed));
+  $('timer').textContent=Math.floor(time/60)+':'+String(time%60).padStart(2,'0');
+  $('best').textContent='Best shift · '+best+' cleared';
+  const pct=Math.floor(risk);
+  $('riskText').textContent=pct+'%';
+  $('riskBar').style.width=pct+'%';
+  $('riskBar').style.background=pct>=75?'var(--red)':pct>=40?'#ffcf6f':'var(--green)';
+  $('meter').setAttribute('aria-valuenow',pct);
+}
+function setOverlay(label,title,copy,action){
+  $('dialogLabel').textContent=label;$('dialogTitle').textContent=title;
+  $('dialogText').textContent=copy;$('action').textContent=action;
+  $('overlay').hidden=false;$('lights').inert=true;$('pause').hidden=true;
+  $('action').focus();
+}
+function start(reset){
+  if(reset){stage=0;cleared=0;}
+  elapsed=0;spawnTimer=.25;risk=0;waiting=0;cars=[];boundary=[];
+  mode='running';buildGrid();
+  resume();
+}
+function resume(){
+  mode='running';$('overlay').hidden=true;$('lights').inert=false;
+  $('pause').hidden=false;$('restart').hidden=false;$('pause').focus();
+}
+function pause(){
+  if(mode==='paused'){resume();return;}
+  if(mode!=='running')return;
+  mode='paused';setOverlay('Shift paused','On a break', 'Traffic is frozen. Resume when you’re ready.','Resume shift');
+}
+function finish(win){
+  mode='done';best=Math.max(best,cleared);
+  try{localStorage.setItem('greenwave-best',best);}catch{}
+  setOverlay(win?'Shift complete':'Shift ended',win?'City still moving':'Gridlock',
+    'You cleared '+cleared+' '+(cleared===1?'car':'cars')+' and reached wave '+(stage+1)+' of '+stages.length+'.','Play again');
+}
+$('action').addEventListener('click',()=>{
+  if(mode==='paused')resume();
+  else start(mode!=='between');
+});
+$('pause').addEventListener('click',pause);
+$('restart').addEventListener('click',()=>start(true));
+document.addEventListener('keydown',event=>{
+  if(event.code==='Space'&&!event.repeat&&!event.target.closest('button')&&(mode==='running'||mode==='paused')){
+    event.preventDefault();pause();
+  }
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='running')pause();});
+function frame(now){
+  const dt=Math.min(.05,(now-(last||now))/1000);last=now;
+  if(mode==='running')step(dt);
+  updateHud();draw();requestAnimationFrame(frame);
+}
+buildGrid();$('lights').inert=true;requestAnimationFrame(frame);
+</script>
+</body>
+</html>
