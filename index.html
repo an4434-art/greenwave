@@ -14,11 +14,13 @@
 /* Lay out the page shell, top banner, and four-square logo. */
 .shell{max-width:1420px;margin:auto;padding:26px clamp(14px,4vw,56px) 35px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:27px;gap:12px}.brand{display:flex;align-items:center;gap:11px;font-weight:850;letter-spacing:.12em}.logo{display:grid;grid-template-columns:repeat(2,6px);gap:3px;padding:9px;border:1px solid #57734d;border-radius:8px;background:#223328}.logo i{width:6px;height:6px;background:var(--green);border-radius:2px}.logo i:last-child{opacity:.35}.top small{color:var(--muted);letter-spacing:.11em;font:12px ui-monospace,monospace}
 /* Style the title and action buttons, and honor the hidden attribute. */
-.title{display:flex;justify-content:space-between;align-items:end;gap:15px;margin-bottom:21px}.eyebrow,.label{color:var(--muted);font:700 13px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}.eyebrow{color:var(--green)}h1{font-size:clamp(35px,5vw,64px);line-height:.96;letter-spacing:-.066em;margin:7px 0 0}h2{font-size:20px;margin:0;letter-spacing:-.025em}.controls{display:flex;gap:8px}.quiet,.primary{padding:10px 14px;border-radius:7px;font-weight:750;white-space:nowrap}.quiet{border:1px solid var(--line);color:var(--ink);background:var(--panel)}.quiet:hover{background:#25353b}.primary{border:1px solid var(--green);color:#172413;background:var(--green)}.primary:hover{background:#d4ffb0}[hidden]{display:none!important}
+.title{display:flex;justify-content:space-between;align-items:end;gap:15px;margin-bottom:21px}.eyebrow,.label{color:var(--muted);font:700 13px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}.eyebrow{color:var(--green)}h1{font-size:clamp(35px,5vw,64px);line-height:.96;letter-spacing:-.066em;margin:7px 0 0}h2{font-size:20px;margin:0;letter-spacing:-.025em}.controls{display:flex;flex-wrap:wrap;gap:8px}.quiet,.primary{padding:10px 14px;border-radius:7px;font-weight:750;white-space:nowrap}.quiet{border:1px solid var(--line);color:var(--ink);background:var(--panel)}.quiet:hover{background:#25353b}.primary{border:1px solid var(--green);color:#172413;background:var(--green)}.primary:hover{background:#d4ffb0}[hidden]{display:none!important}
 /* Arrange the map and dashboard columns, then style signals and the color legend. */
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 274px;gap:15px;align-items:start}.card{border:1px solid var(--line);border-radius:11px;background:var(--panel);overflow:hidden}.maphead,.mapfoot{display:flex;gap:10px 18px;align-items:center;justify-content:space-between;padding:13px 16px}.maphead strong{font-size:15px}.mono{font-family:ui-monospace,monospace;color:var(--muted);font-size:13px}.map{position:relative;aspect-ratio: 820 / 570;background:#172728;overflow:hidden}canvas{display:block;width:100%;height:100%}.lights{position:absolute;inset:0;pointer-events:none}.signal{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);width:clamp(26px,4.5vw,42px);height:clamp(26px,4.5vw,42px);display:grid;place-items:center;border:1px solid #577565;border-radius:50%;background:#13221f;color:var(--green);box-shadow:0 2px 8px #08120eaa;font-size:clamp(16px,2.4vw,24px);line-height:1;font-weight:900;padding:0}.signal:hover{background:#314637;border-color:var(--green)}.signal.amber{color:#ffcf6f;border-color:#ffcf6f}.signal.busy{box-shadow:0 0 0 3px #ff8a7666,0 2px 8px #08120eaa}.legend{display:flex;flex-wrap:wrap;gap:14px}.legend span{display:inline-flex;align-items:center;gap:6px}.swatch{width:8px;height:8px;border-radius:50%;background:var(--green)}.swatch.wait{background:var(--red)}
 /* Style the sidebar metrics, risk gauge, instructions, and map overlay. */
 .side{display:grid;gap:12px}.pane{padding:15px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:15px}.num{font:750 29px ui-monospace,monospace;letter-spacing:-.06em;margin-top:3px}.stats .label{font-size:11px}.meterHead{display:flex;justify-content:space-between;align-items:center;gap:10px}.track{height:7px;background:#25363e;border-radius:8px;overflow:hidden;margin:10px 0 6px}.fill{height:100%;width:0;background:var(--green);transition:width .2s,background .2s}.hint{color:var(--muted);font-size:13px;line-height:1.5;margin:9px 0 0}.help{display:grid;gap:10px;margin-top:12px}.tip{display:flex;gap:9px;align-items:start;color:#c2d0d3;font-size:14px;line-height:1.42}.tip b{color:var(--green);min-width:20px;font-family:ui-monospace,monospace}.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#09151565;padding:14px}.dialog{text-align:center;background:#111d23f5;border:1px solid #52695e;border-radius:12px;box-shadow:0 16px 55px #0007;padding:clamp(13px,3.1vw,28px);max-width:380px}.dialog h2{font-size:clamp(23px,4vw,35px);margin:4px 0;line-height:1.05}.dialog p{color:#c2d0d3;margin:10px 0 15px;line-height:1.4}.dialog .eyebrow{font-size:12px}.danger{color:var(--red)}
+/* Show when the horn sound toggle is off. */
+#sound[aria-pressed="false"]{color:var(--muted);text-decoration:line-through}
 /* Keep the labeled difficulty selector compact and visibly focusable. */
 .difficulty{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 14px}.difficulty select{appearance:none;font:inherit;color:var(--ink);border:1px solid #52695e;border-radius:7px;padding:6px 30px 6px 9px;background:#1c2b2f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23b9fa83' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 9px center/10px}.difficulty select:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 /* Stack the layout on tablets and tighten control spacing on narrow phones. */
@@ -29,7 +31,7 @@
 <!-- Open the visible page. --><body>
 <!-- Wrap the game in the page's main landmark. --><main class="shell">
 <!-- Display the game name and decorative municipal logo. --><header class="top"><div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>GREENWAVE</div><small>MUNICIPAL TRAFFIC CONTROL</small></header>
-<!-- Show the main heading and initially hidden pause and restart buttons. --><div class="title"><div><div class="eyebrow">Traffic operations</div><h1>Keep the city moving.</h1></div><div class="controls"><button class="quiet" id="pause" hidden>Pause</button><button class="quiet" id="restart" hidden>Restart</button></div></div>
+<!-- Show the main heading, sound toggle, and initially hidden shift controls. --><div class="title"><div><div class="eyebrow">Traffic operations</div><h1>Keep the city moving.</h1></div><div class="controls"><button class="quiet" id="sound" aria-pressed="true">Horn sound</button><button class="quiet" id="pause" hidden>Pause</button><button class="quiet" id="restart" hidden>Restart</button></div></div>
 <!-- Create the layout shared by the map and dashboard. --><div class="layout">
 <!-- Open the labeled city map region. --><section class="card" aria-label="City map">
 <!-- Provide placeholders for the current district and intersection grid size. --><div class="maphead"><strong id="district">Old Town</strong><span class="mono" id="mapSize">2 × 2 GRID</span></div>
@@ -624,6 +626,8 @@ function setOverlay(label,title,copy,action){
   $('difficultyPicker').hidden=mode!=='done';
   // Show the overlay, disable signal interaction, and hide the redundant pause button.
   $('overlay').hidden=false;$('lights').inert=true;$('pause').hidden=true;
+  // Cut horn output during breaks, transitions, and results.
+  if(hornOutput)hornOutput.gain.value=0;
   // Focus the overlay action for keyboard users.
   $('action').focus();
 // End overlay setup.
@@ -652,6 +656,8 @@ function start(reset){
 function resume(){
   // Set running mode, hide the overlay, and re-enable intersection buttons.
   mode='running';$('overlay').hidden=true;$('lights').inert=false;
+  // Release the audio device inside the click or key activation that resumes play.
+  enableHorns();
   // Show the shift controls and move keyboard focus to Pause.
   $('pause').hidden=false;$('restart').hidden=false;$('pause').focus();
 // End the resume operation.
@@ -678,6 +684,79 @@ function finish(win){
     'You cleared '+cleared+' '+(cleared===1?'vehicle':'vehicles')+' and reached wave '+(stage+1)+' of '+stages.length+'.','Play again');
 // End the finish operation.
 }
+// Horns | Synthesize short sounds in the browser without loading audio files.
+// Track the audio device, shared output gain, and the next allowed horn time.
+let hornContext=null, hornOutput=null, nextHorn=0;
+// Enable sound by default and restore the player's mute preference when available.
+let hornSound=true;
+// Read the stored toggle without requiring browser storage.
+try{hornSound=localStorage.getItem('greenwave-horns')!=='off';}catch{}
+// Set the initial pressed state to match the stored sound preference.
+$('sound').setAttribute('aria-pressed',hornSound);
+// Start audio only in response to a player action, as required by browser autoplay policies.
+function enableHorns(){
+  // Leave play usable on browsers without Web Audio or when sound is muted.
+  if(!hornSound||typeof AudioContext!=='function')return;
+  // Create the audio device and shared output the first time sound is needed.
+  if(!hornContext){
+    // Use one audio context for all horn bursts.
+    hornContext=new AudioContext();
+    // Route every horn through a shared gain that can silence it immediately.
+    hornOutput=hornContext.createGain();
+    // Connect the shared gain to the audio device.
+    hornOutput.connect(hornContext.destination);
+  // End first-use audio setup.
+  }
+  // Resume audio after a browser interruption and tolerate a rejected autoplay request.
+  if(hornContext.state!=='running')hornContext.resume().catch(()=>{});
+  // Enable the shared output only while a shift is running.
+  hornOutput.gain.value=mode==='running'?1:0;
+// End audio setup.
+}
+// Play at most one horn at a time when traffic is waiting.
+function updateHorns(){
+  // Skip sound outside active play, with no queues, or if audio is unavailable.
+  if(!hornSound||mode!=='running'||waiting===0||hornContext?.state!=='running')return;
+  // Use the audio clock so spacing stays consistent across rendering frames.
+  const now=hornContext.currentTime;
+  // Wait until the previous horn and its quiet interval have passed.
+  if(now<nextHorn)return;
+  // Convert the gridlock meter into a number between zero and one.
+  const intensity=risk/100;
+  // Raise peak gain with the risk meter while keeping the maximum bounded.
+  const peak=.012+.078*intensity;
+  // Shorten the quiet interval as the queues become more urgent.
+  nextHorn=now+3.4-2.3*intensity;
+  // Use one gain envelope for the two tones that make up the horn.
+  const envelope=hornContext.createGain();
+  // Start near silence to avoid a sharp click.
+  envelope.gain.setValueAtTime(.0001,now);
+  // Bring the horn quickly to the risk-dependent volume.
+  envelope.gain.linearRampToValueAtTime(peak,now+.025);
+  // Fade the horn back down over a short burst.
+  envelope.gain.exponentialRampToValueAtTime(.0001,now+.28);
+  // Route the envelope through the shared mute and pause control.
+  envelope.connect(hornOutput);
+  // Use two nearby pitches to suggest a vehicle horn.
+  for(const pitch of [310,392]){
+    // Create a short triangle tone for this pitch.
+    const tone=hornContext.createOscillator();
+    // Keep the waveform soft compared with a square wave.
+    tone.type='triangle';
+    // Set the tone's pitch in hertz.
+    tone.frequency.value=pitch;
+    // Connect the tone to the common envelope.
+    tone.connect(envelope);
+    // Release the tone and its envelope once playback finishes.
+    tone.onended=()=>{tone.disconnect();envelope.disconnect();};
+    // Start this tone on the same audio clock as the other pitch.
+    tone.start(now);
+    // End promptly after the gain has faded.
+    tone.stop(now+.29);
+  // End the horn's tone loop.
+  }
+// End horn playback.
+}
 // Input and animation | Bind player controls and run the update loop.
 // Route the overlay's main button according to the current mode.
 $('action').addEventListener('click',()=>{
@@ -691,6 +770,16 @@ $('action').addEventListener('click',()=>{
 $('pause').addEventListener('click',pause);
 // Bind the Restart button to the full shift reset.
 $('restart').addEventListener('click',()=>start(true));
+// Toggle horn audio independently of the traffic simulation.
+$('sound').addEventListener('click',()=>{
+  // Flip the preference and expose its new state to assistive technology.
+  hornSound=!hornSound;$('sound').setAttribute('aria-pressed',hornSound);
+  // Save the preference when browser storage is available.
+  try{localStorage.setItem('greenwave-horns',hornSound?'on':'off');}catch{}
+  // Unlock sound on user activation or cut the output immediately when muted.
+  if(hornSound)enableHorns();else if(hornOutput)hornOutput.gain.value=0;
+// End the sound toggle handler.
+});
 // Listen for the Space shortcut at the document level.
 document.addEventListener('keydown',event=>{
   // Handle a fresh Space press during play or pause while preserving native button activation.
@@ -709,6 +798,8 @@ function frame(now){
   const dt=Math.min(.05,(now-(last||now))/1000);last=now;
   // Advance traffic only while the current shift is actively running.
   if(mode==='running')step(dt);
+  // Schedule horns from the latest queue and gridlock values.
+  updateHorns();
   // Refresh the dashboard, draw the scene, and schedule the next frame.
   updateHud();draw();requestAnimationFrame(frame);
 // End the animation callback.
