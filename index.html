@@ -1,310 +1,599 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Time traffic lights and keep a growing city moving.">
-<title>Greenwave — Traffic Control</title>
-<style>
+<!doctype html><!-- Greenwave | A self-contained traffic control game. Switch intersection phases to keep queues moving as the city expands. The browser stores the best score locally when storage is available. --><!-- Select standards mode for HTML rendering. -->
+<!-- Declare English as the document language for assistive technology. --><html lang="en">
+<!-- Open the document metadata and stylesheet section. --><head>
+<!-- Decode the page as UTF-8 so signal arrows display correctly. --><meta charset="utf-8">
+<!-- Match the mobile viewport to the device width. --><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Summarize the game for link previews and search listings. --><meta name="description" content="Time traffic lights and keep a growing city moving.">
+<!-- Set the title displayed in the browser tab. --><title>Greenwave — Traffic Control</title>
+<!-- Styles | Theme, layout, map controls, and responsive adjustments. -->
+<!-- Begin the embedded stylesheet. --><style>
+/* Define the dark color scheme and reusable interface colors. */
 :root{color-scheme:dark;--bg:#0c1318;--panel:#121d24;--line:#2a3a42;--muted:#a3b6be;--green:#b9fa83;--red:#ff8a76;--ink:#f0f5eb}
+/* Apply border-box sizing and shared text, button, and keyboard focus styles. */
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif}button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #fff;outline-offset:4px}
+/* Lay out the page shell, top banner, and four-square logo. */
 .shell{max-width:1420px;margin:auto;padding:26px clamp(14px,4vw,56px) 35px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:27px;gap:12px}.brand{display:flex;align-items:center;gap:11px;font-weight:850;letter-spacing:.12em}.logo{display:grid;grid-template-columns:repeat(2,6px);gap:3px;padding:9px;border:1px solid #57734d;border-radius:8px;background:#223328}.logo i{width:6px;height:6px;background:var(--green);border-radius:2px}.logo i:last-child{opacity:.35}.top small{color:var(--muted);letter-spacing:.11em;font:12px ui-monospace,monospace}
+/* Style the title and action buttons, and honor the hidden attribute. */
 .title{display:flex;justify-content:space-between;align-items:end;gap:15px;margin-bottom:21px}.eyebrow,.label{color:var(--muted);font:700 13px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}.eyebrow{color:var(--green)}h1{font-size:clamp(35px,5vw,64px);line-height:.96;letter-spacing:-.066em;margin:7px 0 0}h2{font-size:20px;margin:0;letter-spacing:-.025em}.controls{display:flex;gap:8px}.quiet,.primary{padding:10px 14px;border-radius:7px;font-weight:750;white-space:nowrap}.quiet{border:1px solid var(--line);color:var(--ink);background:var(--panel)}.quiet:hover{background:#25353b}.primary{border:1px solid var(--green);color:#172413;background:var(--green)}.primary:hover{background:#d4ffb0}[hidden]{display:none!important}
+/* Arrange the map and dashboard columns, then style signals and the color legend. */
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 274px;gap:15px;align-items:start}.card{border:1px solid var(--line);border-radius:11px;background:var(--panel);overflow:hidden}.maphead,.mapfoot{display:flex;gap:10px 18px;align-items:center;justify-content:space-between;padding:13px 16px}.maphead strong{font-size:15px}.mono{font-family:ui-monospace,monospace;color:var(--muted);font-size:13px}.map{position:relative;aspect-ratio: 820 / 570;background:#172728;overflow:hidden}canvas{display:block;width:100%;height:100%}.lights{position:absolute;inset:0;pointer-events:none}.signal{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);width:clamp(26px,4.5vw,42px);height:clamp(26px,4.5vw,42px);display:grid;place-items:center;border:1px solid #577565;border-radius:50%;background:#13221f;color:var(--green);box-shadow:0 2px 8px #08120eaa;font-size:clamp(16px,2.4vw,24px);line-height:1;font-weight:900;padding:0}.signal:hover{background:#314637;border-color:var(--green)}.signal.amber{color:#ffcf6f;border-color:#ffcf6f}.signal.busy{box-shadow:0 0 0 3px #ff8a7666,0 2px 8px #08120eaa}.legend{display:flex;flex-wrap:wrap;gap:14px}.legend span{display:inline-flex;align-items:center;gap:6px}.swatch{width:8px;height:8px;border-radius:50%;background:var(--green)}.swatch.wait{background:var(--red)}
+/* Style the sidebar metrics, risk gauge, instructions, and map overlay. */
 .side{display:grid;gap:12px}.pane{padding:15px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:15px}.num{font:750 29px ui-monospace,monospace;letter-spacing:-.06em;margin-top:3px}.stats .label{font-size:11px}.meterHead{display:flex;justify-content:space-between;align-items:center;gap:10px}.track{height:7px;background:#25363e;border-radius:8px;overflow:hidden;margin:10px 0 6px}.fill{height:100%;width:0;background:var(--green);transition:width .2s,background .2s}.hint{color:var(--muted);font-size:13px;line-height:1.5;margin:9px 0 0}.help{display:grid;gap:10px;margin-top:12px}.tip{display:flex;gap:9px;align-items:start;color:#c2d0d3;font-size:14px;line-height:1.42}.tip b{color:var(--green);min-width:20px;font-family:ui-monospace,monospace}.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#09151565;padding:14px}.dialog{text-align:center;background:#111d23f5;border:1px solid #52695e;border-radius:12px;box-shadow:0 16px 55px #0007;padding:clamp(13px,3.1vw,28px);max-width:380px}.dialog h2{font-size:clamp(23px,4vw,35px);margin:4px 0;line-height:1.05}.dialog p{color:#c2d0d3;margin:10px 0 15px;line-height:1.4}.dialog .eyebrow{font-size:12px}.danger{color:var(--red)}
+/* Stack the layout on tablets and tighten control spacing on narrow phones. */
 @media(max-width:820px){.layout{grid-template-columns:1fr}.side{grid-template-columns:1fr 1fr}.instructions{grid-column:1/-1}.shell{padding-top:15px}.mapfoot{flex-wrap:wrap}.top{margin-bottom:21px}}@media(max-width:420px){.title{align-items:start;flex-direction:column}.top small{display:none}.maphead,.mapfoot,.pane{padding:10px}.side{gap:8px}.stats{gap:6px}.dialog p{font-size:13px}.dialog .primary{padding:6px 12px}}
-</style>
-</head>
-<body>
-<main class="shell">
-<header class="top"><div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>GREENWAVE</div><small>MUNICIPAL TRAFFIC CONTROL</small></header>
-<div class="title"><div><div class="eyebrow">Traffic operations</div><h1>Keep the city moving.</h1></div><div class="controls"><button class="quiet" id="pause" hidden>Pause</button><button class="quiet" id="restart" hidden>Restart</button></div></div>
-<div class="layout">
-<section class="card" aria-label="City map">
-<div class="maphead"><strong id="district">Old Town</strong><span class="mono" id="mapSize">2 × 2 GRID</span></div>
-<div class="map" id="map"><canvas id="city" width="820" height="570" aria-hidden="true"></canvas><div class="lights" id="lights"></div>
-<div class="overlay" id="overlay"><div class="dialog"><div class="eyebrow" id="dialogLabel">Shift briefing</div><h2 id="dialogTitle">Traffic control</h2><p id="dialogText">Switch the lights to clear queues. The city expands as your shift goes on.</p><button class="primary" id="action">Start shift</button></div></div></div>
-<div class="mapfoot mono"><div class="legend"><span><i class="swatch"></i>Green direction</span><span><i class="swatch wait"></i>Waiting cars</span></div><span>SPACE · PAUSE</span></div>
-</section>
-<aside class="side" aria-label="Traffic dashboard">
-<section class="card pane"><h2>Shift overview</h2><div class="stats"><div><div class="label">Wave</div><div class="num" id="wave">1/4</div></div><div><div class="label">Cleared</div><div class="num" id="cleared">0</div></div><div><div class="label">Waiting</div><div class="num" id="waiting">0</div></div><div><div class="label">Time left</div><div class="num" id="timer">0:30</div></div></div><p class="hint" id="best">Best shift · 0 cleared</p></section>
-<section class="card pane"><div class="meterHead"><h2>Gridlock risk</h2><span class="mono" id="riskText">0%</span></div><div class="track" role="meter" aria-label="Gridlock risk" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="meter"><div class="fill" id="riskBar"></div></div><p class="hint">Long queues raise risk. Clear them before it reaches 100%.</p></section>
-<section class="card pane instructions"><h2>How to play</h2><div class="help"><div class="tip"><b>↔</b><span>Click or tap a signal to swap between east–west and north–south green.</span></div><div class="tip"><b>↳</b><span>Give neighboring lights the same green direction to move a line of cars through.</span></div><div class="tip"><b>+</b><span>Survive four waves as the grid grows from 4 to 25 intersections.</span></div></div></section>
-</aside>
-</div>
-</main>
-<script>
+<!-- End the embedded stylesheet. --></style>
+<!-- Close the document head. --></head>
+<!-- Interface | The map, shift controls, and live dashboard. -->
+<!-- Open the visible page. --><body>
+<!-- Wrap the game in the page's main landmark. --><main class="shell">
+<!-- Display the game name and decorative municipal logo. --><header class="top"><div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>GREENWAVE</div><small>MUNICIPAL TRAFFIC CONTROL</small></header>
+<!-- Show the main heading and initially hidden pause and restart buttons. --><div class="title"><div><div class="eyebrow">Traffic operations</div><h1>Keep the city moving.</h1></div><div class="controls"><button class="quiet" id="pause" hidden>Pause</button><button class="quiet" id="restart" hidden>Restart</button></div></div>
+<!-- Create the layout shared by the map and dashboard. --><div class="layout">
+<!-- Open the labeled city map region. --><section class="card" aria-label="City map">
+<!-- Provide placeholders for the current district and intersection grid size. --><div class="maphead"><strong id="district">Old Town</strong><span class="mono" id="mapSize">2 × 2 GRID</span></div>
+<!-- Layer accessible signals above a decorative canvas with fixed drawing coordinates. --><div class="map" id="map"><canvas id="city" width="820" height="570" aria-hidden="true"></canvas><div class="lights" id="lights"></div>
+<!-- Show the briefing overlay that the script also reuses for pauses and results. --><div class="overlay" id="overlay"><div class="dialog"><div class="eyebrow" id="dialogLabel">Shift briefing</div><h2 id="dialogTitle">Traffic control</h2><p id="dialogText">Switch the lights to clear queues. The city expands as your shift goes on.</p><button class="primary" id="action">Start shift</button></div></div></div>
+<!-- Explain the signal and queue colors and advertise the pause shortcut. --><div class="mapfoot mono"><div class="legend"><span><i class="swatch"></i>Green direction</span><span><i class="swatch wait"></i>Waiting cars</span></div><span>SPACE · PAUSE</span></div>
+<!-- Close the city map region. --></section>
+<!-- Open the complementary traffic dashboard. --><aside class="side" aria-label="Traffic dashboard">
+<!-- Provide live fields for the wave, scores, queue count, and remaining time. --><section class="card pane"><h2>Shift overview</h2><div class="stats"><div><div class="label">Wave</div><div class="num" id="wave">1/4</div></div><div><div class="label">Cleared</div><div class="num" id="cleared">0</div></div><div><div class="label">Waiting</div><div class="num" id="waiting">0</div></div><div><div class="label">Time left</div><div class="num" id="timer">0:30</div></div></div><p class="hint" id="best">Best shift · 0 cleared</p></section>
+<!-- Expose gridlock risk as both a colored bar and an accessible numeric meter. --><section class="card pane"><div class="meterHead"><h2>Gridlock risk</h2><span class="mono" id="riskText">0%</span></div><div class="track" role="meter" aria-label="Gridlock risk" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="meter"><div class="fill" id="riskBar"></div></div><p class="hint">Long queues raise risk. Clear them before it reaches 100%.</p></section>
+<!-- Explain how to switch signals, coordinate a route, and finish the shift. --><section class="card pane instructions"><h2>How to play</h2><div class="help"><div class="tip"><b>↔</b><span>Click or tap a signal to swap between east–west and north–south green.</span></div><div class="tip"><b>↳</b><span>Give neighboring lights the same green direction to move a line of cars through.</span></div><div class="tip"><b>+</b><span>Survive four waves as the grid grows from 4 to 25 intersections.</span></div></div></section>
+<!-- Close the dashboard. --></aside>
+<!-- Close the map and dashboard layout. --></div>
+<!-- Close the main landmark. --></main>
+<!-- Begin the embedded game script. --><script>
+// Setup | Drawing contexts, wave configuration, and in-memory game state.
+// Enable strict JavaScript semantics.
 'use strict';
+// Look up page elements by their unique IDs.
 const $ = id => document.getElementById(id);
+// Find the canvas that displays the city and traffic.
 const canvas = $('city');
+// Get the visible canvas's two-dimensional drawing context.
 const ctx = canvas.getContext('2d');
+// Set world dimensions, road width, lane offset, and car speed in pixels and seconds.
 const W = 820, H = 570, ROAD = 40, LANE = 9, SPEED = 89;
+// Define each wave's district, grid size, duration, and average arrival interval.
 const stages = [
+  // Start with four intersections and the slowest arrivals.
   { name:'Old Town', size:2, length:30, pace:.90 },
+  // Grow to nine intersections and shorten the time between arrivals.
   { name:'Market District', size:3, length:35, pace:.69 },
+  // Grow to sixteen intersections for the third wave.
   { name:'Central Station', size:4, length:40, pace:.53 },
+  // Finish on twenty-five intersections with the fastest arrivals.
   { name:'Metro Core', size:5, length:45, pace:.42 }
+// End the wave configuration.
 ];
+// Define building palettes in roof, front, and side color order.
 const palettes = [
+  // Add green and tan palettes for the first two building styles.
   ['#78917e','#577164','#3d564d'],['#a29173','#7b7057','#565440'],
+  // Add blue and violet palettes for the remaining building styles.
   ['#729192','#527277','#37565c'],['#8b8998','#686779','#4a4f65']
+// End the building palette list.
 ];
+// List the possible paint colors for moving cars.
 const carColors = ['#f2df98','#e8edf1','#95d3ed','#baf295','#b6a5eb'];
+// Create an offscreen canvas to cache streets and buildings between frames.
 const blockLayer = document.createElement('canvas');
+// Match the cached layer's width to the drawing world.
 blockLayer.width = W;
+// Match the cached layer's height to the drawing world.
 blockLayer.height = H;
+// Get the drawing context for static map details.
 const bg = blockLayer.getContext('2d');
+// Initialize the shift mode, timers, cleared count, and congestion metrics.
 let mode='ready', stage=0, elapsed=0, spawnTimer=0, cleared=0, risk=0, waiting=0;
+// Initialize vehicle lists, intersection coordinates, the frame clock, and the best score.
 let cars=[], boundary=[], signals=[], xs=[], ys=[], last=0, best=0;
+// Read the best score when browser storage is available.
 try { best=Number(localStorage.getItem('greenwave-best')) || 0; } catch {}
+// City art | Stable procedural details cached on an offscreen canvas.
+// Define a deterministic pseudo-random function for decorative details.
 const random = (x,y) => {
+  // Mix the two coordinates into one repeatable value.
   const n = Math.sin(x*127.1+y*311.7)*43758.5453;
+  // Use the fractional part to return a value from zero up to one.
   return n-Math.floor(n);
+// End the decorative random function.
 };
+// Draw a filled polygon from the supplied vertices.
 function polygon(g,points,color){
+  // Set the fill color and start the path at the first vertex.
   g.fillStyle=color;g.beginPath();g.moveTo(...points[0]);
+  // Connect each remaining vertex in order.
   for(const point of points.slice(1)) g.lineTo(...point);
+  // Close the final edge and fill the shape.
   g.closePath();g.fill();
+// End the polygon drawing helper.
 }
+// Draw a tree at the given position and canopy size.
 function tree(x,y,s){
+  // Draw a translucent shadow slightly below and right of the trunk position.
   bg.fillStyle='#111f20a0';bg.beginPath();bg.ellipse(x+3,y+3,s+1,s*.65,0,0,Math.PI*2);bg.fill();
+  // Paint the dark circular base of the canopy.
   bg.fillStyle='#284f40';bg.beginPath();bg.arc(x,y,s,0,Math.PI*2);bg.fill();
+  // Add a smaller highlight to the upper-left of the canopy.
   bg.fillStyle='#46735a';bg.beginPath();bg.arc(x-2,y-2,s*.62,0,Math.PI*2);bg.fill();
+// End the tree drawing helper.
 }
+// Draw a building with a roof and two projected walls.
 function building(x,y,w,h,seed){
+  // Select the roof and wall colors using the building seed.
   const [roof,face,side] = palettes[Math.floor(random(seed,9)*palettes.length)];
+  // Choose how far to offset the walls to suggest height.
   const rise=5+Math.floor(random(seed,2)*8);
+  // Paint the shadow beneath the projected building.
   bg.fillStyle='#101d20a0';bg.fillRect(x+4,y+4,w+rise,h+rise);
+  // Draw the front wall below the roof.
   polygon(bg,[[x,y+h],[x+w,y+h],[x+w+rise,y+h+rise],[x+rise,y+h+rise]],face);
+  // Draw the side wall to the right of the roof.
   polygon(bg,[[x+w,y],[x+w+rise,y+rise],[x+w+rise,y+h+rise],[x+w,y+h]],side);
+  // Fill the rectangular roof.
   bg.fillStyle=roof;bg.fillRect(x,y,w,h);
+  // Outline the roof with a subtle inset border.
   bg.strokeStyle='#d1e2c627';bg.strokeRect(x+2,y+2,w-4,h-4);
+  // Add a small rooftop fixture whose size follows the building.
   bg.fillStyle='#192e3455';bg.fillRect(x+w*.56,y+h*.26,Math.min(w*.25,16),Math.min(h*.3,12));
+  // Paint a row of windows on buildings wide enough to fit them.
   if(w>26){bg.fillStyle='#c8d3ae66';for(let i=7;i<w-5;i+=8)bg.fillRect(x+i,y+h+3,3,2);}
+// End the building drawing helper.
 }
+// Rebuild the static city layer whenever the grid changes.
 function paintCity(){
+  // Fill the cached canvas with the base ground color.
   bg.fillStyle='#203431';bg.fillRect(0,0,W,H);
+  // Include the map boundaries alongside road centers so edge blocks can be drawn.
   const edgesX=[-ROAD/2,...xs,W+ROAD/2], edgesY=[-ROAD/2,...ys,H+ROAD/2];
+  // Walk the horizontal bands between neighboring road centers.
   for(let row=0;row<edgesY.length-1;row++){
+    // Walk the vertical bands to visit every block in the current row.
     for(let col=0;col<edgesX.length-1;col++){
+      // Inset the block from the road edges to leave a margin.
       const x=edgesX[col]+ROAD/2+5,y=edgesY[row]+ROAD/2+5;
+      // Measure the block up to the next pair of road edges.
       const w=edgesX[col+1]-ROAD/2-5-x,h=edgesY[row+1]-ROAD/2-5-y;
+      // Skip blocks too narrow or short to decorate.
       if(w<16||h<16)continue;
+      // Give the block a stable seed and roughly a one-in-four chance of becoming a park.
       const seed=row*9+col+20, park=random(seed,5)<.25;
+      // Draw the outer block surface using the park or building color.
       bg.fillStyle=park?'#435d4a':'#58645b';bg.fillRect(x,y,w,h);
+      // Fill the interior with greenery or a building-lot color.
       bg.fillStyle=park?'#2e4b3b':'#3e5149';bg.fillRect(x+3,y+3,w-6,h-6);
+      // Decorate park blocks with paths and trees.
       if(park){
+        // Draw two crossing paths within the park.
         bg.fillStyle='#879274';bg.fillRect(x+w*.48,y+3,3,h-6);bg.fillRect(x+3,y+h*.52,w-6,3);
+        // Plant trees on a loose grid with repeatable size and position variation.
         for(let j=13;j<h-6;j+=20)for(let i=12;i<w-6;i+=24)tree(x+i+random(seed+i,j)*5,y+j,5+random(i,seed+j)*4);
+      // Use building lots for all remaining blocks.
       }else{
+        // Choose a number of lots based on the available width and height.
         const cols=Math.max(1,Math.floor(w/52)),rows=Math.max(1,Math.floor(h/49));
+        // Measure a single lot after reserving a margin around the block.
         const bw=(w-12)/cols,bh=(h-12)/rows;
+        // Visit each lot in the current block.
         for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+          // Compute the lot's position and a stable seed for its decoration.
           const px=x+7+i*bw,py=y+7+j*bh,k=seed*31+i+j*7;
+          // Leave occasional lots green by planting a tree.
           if(random(k,1)<.14)tree(px+bw*.35,py+bh*.4,6);
+          // Draw a building only when the lot is large enough for its footprint.
           else if(bw>16&&bh>16)building(px,py,bw-12,bh-13,k);
+        // End the loop over individual lots.
         }
+      // End the park and building decoration branches.
       }
+    // End the loop over block columns.
     }
+  // End the loop over block rows.
   }
+  // Set the asphalt fill color.
   bg.fillStyle='#26343b';
+  // Paint each vertical street across the full map height.
   for(const x of xs)bg.fillRect(x-ROAD/2,0,ROAD,H);
+  // Paint each horizontal street across the full map width.
   for(const y of ys)bg.fillRect(0,y-ROAD/2,W,ROAD);
+  // Use narrow dashed strokes for lane centerlines.
   bg.strokeStyle='#d8ba7085';bg.lineWidth=1;bg.setLineDash([8,9]);
+  // Pair each road orientation with its crossing coordinates and full extent.
   for(const [axis,roads,cross,extent] of [[0,ys,xs,W],[1,xs,ys,H]]){
+    // Draw the centerline of each street in the current orientation.
     for(const road of roads){
+      // Start the first road segment at the edge of the map.
       let start=0;
+      // Stop each dash run at a cross street or at the outer map edge.
       for(const end of [...cross,extent+ROAD/2]){
+        // Start a fresh path for the current centerline segment.
         bg.beginPath();
+        // Trace a horizontal centerline up to the near edge of the crossing.
         if(axis===0){bg.moveTo(start,road);bg.lineTo(end-ROAD/2,road);}
+        // Trace a vertical centerline up to the near edge of the crossing.
         else{bg.moveTo(road,start);bg.lineTo(road,end-ROAD/2);}
+        // Paint the segment and move its next start beyond the crossing.
         bg.stroke();start=end+ROAD/2;
+      // End the loop over centerline segments.
       }
+    // End the loop over streets.
     }
+  // End the loop over street orientations.
   }
+  // Clear the dash pattern before drawing further map details.
   bg.setLineDash([]);
+  // Set the muted color used for pedestrian crossings.
   bg.fillStyle='#b0c4bf66';
+  // Visit every intersection and step across the stripe positions.
   for(const x of xs)for(const y of ys)for(let k=-14;k<=14;k+=7){
+    // Draw stripes on the north and south crosswalks.
     bg.fillRect(x+k,y-24,3,4);bg.fillRect(x+k,y+20,3,4);
+    // Draw stripes on the west and east crosswalks.
     bg.fillRect(x-24,y+k,4,3);bg.fillRect(x+20,y+k,4,3);
+  // End the crosswalk drawing loop.
   }
+// End the static map renderer.
 }
+// Signals | Grid geometry, accessible controls, and phase transitions.
+// Build the roads and interactive signals for the selected wave.
 function buildGrid(){
+  // Read the current wave's number of road rows and columns.
   const n=stages[stage].size;
+  // Space the vertical road centers evenly across the map.
   xs=Array.from({length:n},(_,i)=>Math.round(W*(i+1)/(n+1)));
+  // Space the horizontal road centers evenly down the map.
   ys=Array.from({length:n},(_,i)=>Math.round(H*(i+1)/(n+1)));
+  // Remove the previous wave's signal buttons.
   $('lights').replaceChildren();
+  // Create a two-dimensional array of signals indexed by row and column.
   signals=ys.map((y,r)=>xs.map((x,c)=>{
+    // Create a native button so each signal can receive keyboard focus.
     const button=document.createElement('button');
+    // Position the button in percentages so it tracks the scaled canvas.
     button.className='signal';button.style.left=x/W*100+'%';button.style.top=y/H*100+'%';
+    // Store coordinates, a checkerboard starting phase, clearance time, and queue size.
     const signal={x,y,r,c,phase:(r+c+stage)%2,hold:0,queue:0,button};
+    // Handle pointer and keyboard activation through the native click event.
     button.addEventListener('click',()=>{
+      // Ignore clicks while the shift is stopped or the light is already changing.
       if(mode!=='running'||signal.hold>0)return;
+      // Flip the green direction and hold both approaches for 0.65 seconds.
       signal.phase=1-signal.phase;signal.hold=.65;updateSignal(signal);
+    // End the signal click handler.
     });
+    // Place the button above the canvas and initialize its displayed state.
     $('lights').append(button);updateSignal(signal);
+    // Store the signal at this row and column.
     return signal;
+  // Finish building the nested signal array.
   }));
+  // Repaint the static map with the new road geometry.
   paintCity();
+  // Display the current wave's district name.
   $('district').textContent=stages[stage].name;
+  // Display the grid dimensions beside the district name.
   $('mapSize').textContent=n+' × '+n+' GRID';
+// End grid creation.
 }
+// Synchronize a signal button's graphics and accessible label with its state.
 function updateSignal(s){
+  // Use a dot for clearance and an arrow for the active green direction.
   const glyph=s.hold>0?'·':s.phase===0?'↔':'↕';
+  // Replace the glyph only when it changes.
   if(s.button.textContent!==glyph)s.button.textContent=glyph;
+  // Color the button amber during clearance.
   s.button.classList.toggle('amber',s.hold>0);
+  // Outline the button when three or more cars are queued.
   s.button.classList.toggle('busy',s.queue>=3);
+  // Include the intersection coordinates and current phase in the spoken label.
   const label='Row '+(s.r+1)+', column '+(s.c+1)+'. '+(s.hold>0?'Changing':s.phase===0?'East–west green':'North–south green');
+  // Update the accessible label only when its value changes.
   if(s.button.getAttribute('aria-label')!==label)s.button.setAttribute('aria-label',label);
+// End signal presentation.
 }
+// Traffic | Cars travel straight through the grid, with p growing along their direction of travel.
+// Create a car waiting to enter a randomly selected lane.
 function makeCar(){
+  // Choose horizontal or vertical travel and the direction within that axis.
   const axis=Math.random()<.5?0:1,dir=Math.random()<.5?1:-1;
+  // Pick a road from the current grid.
   const road=Math.floor(Math.random()*xs.length);
+  // Start just outside the map with no passed intersections and a random paint color.
   return {axis,dir,road,p:-12,passed:0,crossing:false,stopped:false,color:carColors[Math.floor(Math.random()*carColors.length)]};
+// End vehicle creation.
 }
+// Identify a lane by its travel axis, direction, and road index.
 function laneKey(c){return c.axis+':'+c.dir+':'+c.road;}
+// Move waiting cars onto the map when their lane entrances have space.
 function admitCars(){
+  // Use a map to track the nearest car to each lane entrance.
   const tails=new Map();
+  // Keep the smallest travel distance seen in each lane.
   for(const c of cars){const key=laneKey(c);tails.set(key,Math.min(tails.get(key)??Infinity,c.p));}
+  // Filter the off-map queue while admitting cars to the simulation.
   boundary=boundary.filter(c=>{
+    // Identify the waiting car's entry lane.
     const key=laneKey(c);
+    // Keep the car queued if the lane tail is still close to the entrance.
     if((tails.get(key)??Infinity)<8)return true;
+    // Reserve the entry space, add the car to the active list, and remove it from the queue.
     tails.set(key,c.p);cars.push(c);return false;
+  // Finish filtering the entry queue.
   });
+// End entry admission.
 }
+// Simulation | Admit arrivals, move vehicles, measure congestion, and advance waves.
+// Advance the traffic simulation by the elapsed frame time in seconds.
 function step(dt){
+  // Read the timing and difficulty for this wave.
   const config=stages[stage];
+  // Advance the wave clock and count down to the next arrival.
   elapsed+=dt;spawnTimer-=dt;
+  // Handle every arrival whose scheduled time has passed.
   while(spawnTimer<=0){
+    // Create the arrival at the boundary before checking whether it can enter.
     boundary.push(makeCar());
+    // Add a randomized interval around the wave's target arrival pace.
     spawnTimer+=config.pace*(.62+Math.random()*.76);
+  // End the arrival loop.
   }
+  // Admit as many waiting vehicles as the lane entrances allow.
   admitCars();
+  // Flatten the grid for intersection-wide calculations.
   const flat=signals.flat();
+  // Count down clearance times and clear queue totals for this simulation step.
   for(const s of flat){s.hold=Math.max(0,s.hold-dt);s.queue=0;}
+  // Process cars farthest along their lanes before the cars following them.
   cars.sort((a,b)=>b.p-a.p);
+  // Track the last car processed in each lane so followers can keep their distance.
   const leaders=new Map();
+  // Advance each active car once during this frame.
   for(const car of cars){
+    // Read the car's travel orientation, direction, and road.
     const {axis,dir,road}=car;
+    // Select the world length and crossing coordinates for the travel axis.
     const end=axis===0?W:H, positions=axis===0?xs:ys;
+    // Find the preceding car and the next intersection index in travel order.
     const key=laneKey(car),lead=leaders.get(key), index=dir===1?car.passed:positions.length-1-car.passed;
+    // Look up that intersection, handling cars that have already passed the final signal.
     const s=axis===0?signals[road]?.[index]:signals[index]?.[road];
+    // Measure distance along the route to the next intersection center.
     const center=s?(dir===1?positions[index]:end-positions[index]):Infinity;
+    // Leave 19 pixels behind the preceding car when there is one.
     let limit=lead?lead.p-19:Infinity;
+    // Apply the stop line only to cars that have not committed to a crossing.
     if(s&&!car.crossing){
+      // Allow entry only on the matching green phase after the clearance timer expires.
       const green=s.phase===axis&&s.hold===0;
+      // Require room on the far side of the intersection before letting a car enter.
       const room=limit>=center+27;
+      // Cap movement at the stop line if the signal or traffic blocks entry.
       if(!green||!room)limit=Math.min(limit,center-26);
+      // Mark the car as crossing once this step would take it beyond the stop line.
       else if(car.p+SPEED*dt>center-26)car.crossing=true;
+    // End the intersection entry check.
     }
+    // Limit forward movement to the speed and spacing rules without moving backward.
     const next=Math.max(car.p,Math.min(car.p+SPEED*dt,limit));
+    // Count cars as stopped when they advance less than a quarter of normal speed.
     car.stopped=next-car.p<SPEED*dt*.25;
+    // Store the position for drawing and later cars' spacing checks.
     car.p=next;
+    // Count the stopped car against its next intersection when it has one.
     if(s&&car.stopped)s.queue++;
+    // Release the crossing state once the car clears the center by 26 pixels.
     if(car.crossing&&car.p>=center+26){car.crossing=false;car.passed++;}
+    // Make this car the spacing reference for the next car in the lane.
     leaders.set(key,car);
+  // End the per-car simulation loop.
   }
+  // Remove vehicles that have fully exited their route.
   cars=cars.filter(c=>{
+    // Keep cars until they move beyond the far edge of the map.
     if(c.p<=(c.axis===0?W:H)+15)return true;
+    // Count the departing vehicle toward the shift score and remove it.
     cleared++;return false;
+  // Finish filtering out departed vehicles.
   });
+  // Count stopped cars on the map and vehicles waiting to enter.
   waiting=boundary.length+cars.filter(c=>c.stopped).length;
+  // Measure crowding from queues beyond two cars per signal and all outside arrivals.
   const severe=flat.reduce((sum,s)=>sum+Math.max(0,s.queue-2),0)+boundary.length;
+  // Subtract a congestion allowance that grows with the number of roads.
   const pressure=severe-Math.ceil(xs.length*.9);
+  // Raise risk with excessive pressure, cap the rise per second, or drain it otherwise.
   risk=Math.max(0,Math.min(100,risk+dt*(pressure>0?Math.min(19,pressure*1.3):-8)));
+  // Refresh the displayed state of every intersection after recomputing queues.
   for(const s of flat)updateSignal(s);
+  // End the shift in a loss if risk reaches its maximum.
   if(risk>=100){finish(false);return;}
+  // Check whether the player has survived the entire wave.
   if(elapsed>=config.length){
+    // Award a win immediately after the final wave.
     if(stage===stages.length-1){finish(true);return;}
+    // Select the next district and freeze traffic at the wave transition.
     stage++;mode='between';
+    // Open the expansion overlay and display the upcoming district name.
     setOverlay('District expansion',stages[stage].name,
+      // Show the score so far and the next district's intersection count.
       cleared+' cars cleared so far. The next wave brings '+stages[stage].size**2+' intersections.','Next wave');
+  // End the wave completion check.
   }
+// End this simulation step.
 }
+// Rendering | Draw the cached city first, then signals and vehicles.
+// Draw a car sprite using its lane, direction, and current progress.
 function drawCar(c,preview=false){
+  // Decode the numeric travel axis as horizontal or vertical.
   const horizontal=c.axis===0;
+  // Mirror route progress for cars moving left or up.
   const p=c.dir===1?c.p:(horizontal?W:H)-c.p;
+  // Offset the car from the centerline into the lane for its direction.
   const across=(horizontal?ys:xs)[c.road]+c.dir*(horizontal?LANE:-LANE);
+  // Save the canvas transform and move its origin to the car.
   ctx.save();ctx.translate(horizontal?p:across,horizontal?across:p);
+  // Rotate the sprite so its nose points along the direction of travel.
   ctx.rotate(horizontal?(c.dir===1?0:Math.PI):c.dir*Math.PI/2);
+  // Paint a slightly offset shadow beneath the sprite.
   ctx.fillStyle='#0d171dcc';ctx.fillRect(-7,-3,17,9);
+  // Highlight stopped cars in coral during the active simulation.
   ctx.fillStyle=c.stopped&&!preview?'#ff937e':c.color;
+  // Draw the rounded body around the car's center.
   ctx.beginPath();ctx.roundRect(-8,-4,16,8,2);ctx.fill();
+  // Add the darker windshield near the front.
   ctx.fillStyle='#253c48';ctx.fillRect(0,-3,3,6);
+  // Paint two headlights along the nose.
   ctx.fillStyle='#fff2bd';ctx.fillRect(6,-3,2,2);ctx.fillRect(6,1,2,2);
+  // Restore the original canvas transform for the next object.
   ctx.restore();
+// End the vehicle renderer.
 }
+// Composite the cached city, signal marks, and cars on the visible canvas.
 function draw(){
+  // Copy the static map into the new frame.
   ctx.drawImage(blockLayer,0,0);
+  // Visit each intersection to draw approach lights.
   for(const row of signals)for(const s of row){
+    // Choose the horizontal light color from the clearance timer and phase.
     const a=s.hold>0?'#ffcf6f':s.phase===0?'#b9fa83':'#ff8a76';
+    // Choose the vertical light color from the same signal state.
     const b=s.hold>0?'#ffcf6f':s.phase===1?'#b9fa83':'#ff8a76';
+    // Paint the markers for the eastbound and westbound approaches.
     ctx.fillStyle=a;ctx.fillRect(s.x-28,s.y+5,3,8);ctx.fillRect(s.x+25,s.y-13,3,8);
+    // Paint the markers for the northbound and southbound approaches.
     ctx.fillStyle=b;ctx.fillRect(s.x-13,s.y-28,8,3);ctx.fillRect(s.x+5,s.y+25,8,3);
+  // End the intersection drawing loop.
   }
+  // Add decorative traffic to the briefing screen before the simulation begins.
   if(mode==='ready'){
+    // Distribute preview cars across roads with stable positions and assorted colors.
     for(let i=0;i<16;i++)drawCar({axis:i%2,road:Math.floor(i/2)%2,dir:i%4<2?1:-1,p:32+random(i,4)*480,color:carColors[i%5]},true);
+  // End the briefing-only drawing pass.
   }
+  // Paint each active simulation car in its current lane.
   for(const c of cars)drawCar(c);
+// End frame rendering.
 }
+// Dashboard | Present the same simulation state visually and accessibly.
+// Copy the simulation's current statistics into the dashboard.
 function updateHud(){
+  // Display the one-based wave number and the total wave count.
   $('wave').textContent=(stage+1)+'/'+stages.length;
+  // Display the total cars cleared across this shift.
   $('cleared').textContent=cleared;
+  // Display the number of cars currently waiting.
   $('waiting').textContent=waiting;
+  // Show the full next-wave duration during expansion, otherwise round remaining seconds up.
   const time=mode==='between'?stages[stage].length:Math.max(0,Math.ceil(stages[stage].length-elapsed));
+  // Format the timer as minutes and two-digit seconds.
   $('timer').textContent=Math.floor(time/60)+':'+String(time%60).padStart(2,'0');
+  // Show the best completed shift score saved in this browser.
   $('best').textContent='Best shift · '+best+' cleared';
+  // Round the risk level down to a whole percentage for display.
   const pct=Math.floor(risk);
+  // Display the numeric risk beside the gauge heading.
   $('riskText').textContent=pct+'%';
+  // Fill the gauge to the same percentage as the numeric display.
   $('riskBar').style.width=pct+'%';
+  // Use green below 40 percent, amber from 40 percent, and red from 75 percent.
   $('riskBar').style.background=pct>=75?'var(--red)':pct>=40?'#ffcf6f':'var(--green)';
+  // Expose the same numeric value through the meter's accessible attributes.
   $('meter').setAttribute('aria-valuenow',pct);
+// End dashboard synchronization.
 }
+// Shift lifecycle | Share one overlay across the briefing, pauses, expansion, and results.
+// Display the shared map overlay with caller-supplied copy and action.
 function setOverlay(label,title,copy,action){
+  // Set the overlay's short label and main heading.
   $('dialogLabel').textContent=label;$('dialogTitle').textContent=title;
+  // Set the explanatory text and the action button caption.
   $('dialogText').textContent=copy;$('action').textContent=action;
+  // Show the overlay, disable signal interaction, and hide the redundant pause button.
   $('overlay').hidden=false;$('lights').inert=true;$('pause').hidden=true;
+  // Focus the overlay action for keyboard users.
   $('action').focus();
+// End overlay setup.
 }
+// Start the selected wave or reset the entire shift.
 function start(reset){
+  // Reset the wave index and total score for a brand-new shift.
   if(reset){stage=0;cleared=0;}
+  // Reset the current wave timers, risk, and traffic lists.
   elapsed=0;spawnTimer=.25;risk=0;waiting=0;cars=[];boundary=[];
+  // Enter running mode and build the current district.
   mode='running';buildGrid();
+  // Restore interactive controls and dismiss the overlay.
   resume();
+// End wave startup.
 }
+// Return to active play after a pause or wave setup.
 function resume(){
+  // Set running mode, hide the overlay, and re-enable intersection buttons.
   mode='running';$('overlay').hidden=true;$('lights').inert=false;
+  // Show the shift controls and move keyboard focus to Pause.
   $('pause').hidden=false;$('restart').hidden=false;$('pause').focus();
+// End the resume operation.
 }
+// Toggle between active play and the paused overlay.
 function pause(){
+  // Resume immediately if the shift is already paused.
   if(mode==='paused'){resume();return;}
+  // Ignore pause requests outside active gameplay.
   if(mode!=='running')return;
+  // Stop the simulation and offer a Resume shift action.
   mode='paused';setOverlay('Shift paused','On a break', 'Traffic is frozen. Resume when you’re ready.','Resume shift');
+// End the pause operation.
 }
+// Conclude the shift with a victory or gridlock result.
 function finish(win){
+  // Mark the shift as finished and update the best score.
   mode='done';best=Math.max(best,cleared);
+  // Persist the score when storage is available, keeping the current session usable otherwise.
   try{localStorage.setItem('greenwave-best',best);}catch{}
+  // Select the result heading based on whether the player won.
   setOverlay(win?'Shift complete':'Shift ended',win?'City still moving':'Gridlock',
+    // Report cars cleared and waves reached, then offer another attempt.
     'You cleared '+cleared+' '+(cleared===1?'car':'cars')+' and reached wave '+(stage+1)+' of '+stages.length+'.','Play again');
+// End the finish operation.
 }
+// Input and animation | Bind player controls and run the update loop.
+// Route the overlay's main button according to the current mode.
 $('action').addEventListener('click',()=>{
+  // Resume the same wave from the pause overlay.
   if(mode==='paused')resume();
+  // Advance from expansion or reset the shift for any other overlay action.
   else start(mode!=='between');
+// End the overlay button handler.
 });
+// Bind the Pause button to the pause toggle.
 $('pause').addEventListener('click',pause);
+// Bind the Restart button to the full shift reset.
 $('restart').addEventListener('click',()=>start(true));
+// Listen for the Space shortcut at the document level.
 document.addEventListener('keydown',event=>{
+  // Handle a fresh Space press during play or pause while preserving native button activation.
   if(event.code==='Space'&&!event.repeat&&!event.target.closest('button')&&(mode==='running'||mode==='paused')){
+    // Prevent page scrolling and toggle pause.
     event.preventDefault();pause();
+  // End the Space shortcut condition.
   }
+// End the keyboard listener.
 });
+// Pause the simulation when the browser tab becomes hidden.
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='running')pause();});
+// Run one animation frame using the browser's timestamp.
 function frame(now){
+  // Convert elapsed milliseconds to seconds and cap large steps after frame delays.
   const dt=Math.min(.05,(now-(last||now))/1000);last=now;
+  // Advance traffic only while the current shift is actively running.
   if(mode==='running')step(dt);
+  // Refresh the dashboard, draw the scene, and schedule the next frame.
   updateHud();draw();requestAnimationFrame(frame);
+// End the animation callback.
 }
+// Build the first district, disable signals for the briefing, and start rendering.
 buildGrid();$('lights').inert=true;requestAnimationFrame(frame);
-</script>
-</body>
-</html>
+<!-- End the embedded game script. --></script>
+<!-- Close the visible document body. --></body>
+<!-- Close the HTML document. --></html>
