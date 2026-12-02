@@ -25,6 +25,8 @@
 #sound[aria-pressed="false"],#bubbles[aria-pressed="false"]{color:var(--muted);text-decoration:line-through}
 /* Keep the labeled difficulty selector compact and visibly focusable. */
 .difficulty{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 14px}.difficulty select{appearance:none;font:inherit;color:var(--ink);border:1px solid #52695e;border-radius:7px;padding:6px 30px 6px 9px;background:#1c2b2f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23b9fa83' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 9px center/10px}.difficulty select:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+/* Fit Zen setup inside the map overlay, with scrolling on smaller screens. */
+.overlay{grid-template-rows:minmax(0,1fr)}.dialog{max-height:100%;overflow:auto}.zen-settings{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;row-gap:7px;align-items:center;text-align:left}.zen-settings select{width:100%;min-width:0}.play-mode label,.zen-settings label{white-space:nowrap}
 /* Stack the layout on tablets and tighten control spacing on narrow phones. */
 @media(max-width:820px){.layout{grid-template-columns:1fr}.side{grid-template-columns:1fr 1fr}.instructions{grid-column:1/-1}.shell{padding-top:15px}.mapfoot{flex-wrap:wrap}.top{margin-bottom:21px}}@media(max-width:420px){.title{align-items:start;flex-direction:column}.top small{display:none}.maphead,.mapfoot,.pane{padding:10px}.side{gap:8px}.stats{gap:6px}.dialog p{font-size:13px}.dialog .primary{padding:6px 12px}}
 <!-- End the embedded stylesheet. --></style>
@@ -40,12 +42,18 @@
 <!-- Layer accessible signals above a decorative canvas with fixed drawing coordinates. --><div class="map" id="map"><canvas id="city" width="820" height="570" aria-hidden="true"></canvas><div class="lights" id="lights"></div>
 <!-- Show one driver reaction at a time as decorative map text. --><div class="driver-line" id="driverLine" aria-hidden="true" hidden></div>
 <!-- Show the briefing overlay that the script also reuses for pauses and results. --><div class="overlay" id="overlay"><div class="dialog"><div class="eyebrow" id="dialogLabel">Shift briefing</div><h2 id="dialogTitle">Traffic control</h2><p id="dialogText">Switch lights to clear queues. Watch for changing grid sizes and slower roads as the seasons change.</p>
-<!-- Let players choose the difficulty before a shift and after a result. --><div class="difficulty" id="difficultyPicker"><label for="difficulty">Difficulty</label><select id="difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></div>
+<!-- Choose between the regular shift and a custom Zen district. --><div class="difficulty play-mode" id="playModePicker"><label for="playMode">Mode</label><select id="playMode"><option value="campaign">Ten-wave shift</option><option value="zen">Zen mode</option></select></div>
+<!-- Offer map, weather, and timer settings when the player chooses Zen. --><div class="difficulty zen-settings" id="zenSettings" hidden>
+<!-- Pick the number of roads in each direction. --><label for="zenGrid">Grid</label><select id="zenGrid"><option value="2">2 × 2</option><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option></select>
+<!-- Choose the surface conditions, including the two winter snow settings. --><label for="zenWeather">Weather</label><select id="zenWeather"><option value="summer">Dry roads</option><option value="spring">Wet roads</option><option value="autumn">Fallen leaves</option><option value="winter">Icy roads</option><option value="lightSnow">Light snow</option><option value="heavySnow">Heavy snow</option></select>
+<!-- Choose a countdown or keep managing the grid until it locks up. --><label for="zenTime">Time limit</label><select id="zenTime"><option value="0">Until gridlock</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select>
+<!-- End the custom Zen settings. --></div>
+<!-- Let campaign players choose a difficulty. --><div class="difficulty" id="difficultyPicker"><label for="difficulty">Difficulty</label><select id="difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></div>
 <!-- Start, resume, advance, or replay a shift through the shared overlay action. --><button class="primary" id="action">Start shift</button></div></div></div>
 <!-- Explain the signal and queue colors and advertise the pause shortcut. --><div class="mapfoot mono"><div class="legend"><span><i class="swatch"></i>Green direction</span><span><i class="swatch wait"></i>Waiting vehicles</span></div><span>SPACE · PAUSE</span></div>
 <!-- Close the city map region. --></section>
 <!-- Open the complementary traffic dashboard. --><aside class="side" aria-label="Traffic dashboard">
-<!-- Provide live fields for the wave, scores, queue count, and remaining time. --><section class="card pane"><h2>Shift overview</h2><div class="stats"><div><div class="label">Wave</div><div class="num" id="wave">1/10</div></div><div><div class="label">Cleared</div><div class="num" id="cleared">0</div></div><div><div class="label">Waiting</div><div class="num" id="waiting">0</div></div><div><div class="label">Time left</div><div class="num" id="timer">0:30</div></div></div><p class="hint" id="conditions">Summer · Dry roads · Full speed</p><p class="hint" id="best">Medium best · 0 cleared</p></section>
+<!-- Provide live fields for the wave, scores, queue count, and remaining time. --><section class="card pane"><h2>Shift overview</h2><div class="stats"><div><div class="label" id="waveLabel">Wave</div><div class="num" id="wave">1/10</div></div><div><div class="label">Cleared</div><div class="num" id="cleared">0</div></div><div><div class="label">Waiting</div><div class="num" id="waiting">0</div></div><div><div class="label" id="timerLabel">Time left</div><div class="num" id="timer">0:30</div></div></div><p class="hint" id="conditions">Summer · Dry roads · Full speed</p><p class="hint" id="best">Medium best · 0 cleared</p></section>
 <!-- Expose gridlock risk as both a colored bar and an accessible numeric meter. --><section class="card pane"><div class="meterHead"><h2>Gridlock risk</h2><span class="mono" id="riskText">0%</span></div><div class="track" role="meter" aria-label="Gridlock risk" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="meter"><div class="fill" id="riskBar"></div></div><p class="hint">Long queues raise risk. Clear them before it reaches 100%.</p></section>
 <!-- Explain how to switch signals, coordinate a route, and finish the shift. --><section class="card pane instructions"><h2>How to play</h2><div class="help"><div class="tip"><b>↔</b><span>Click or tap a signal to swap between east–west and north–south green.</span></div><div class="tip"><b>↳</b><span>Give neighboring lights the same green direction to move a line of cars through.</span></div><div class="tip"><b>+</b><span>Survive ten waves. Grid sizes can grow or shrink, and seasonal road conditions change vehicle speeds.</span></div></div></section>
 <!-- Close the dashboard. --></aside>
@@ -86,6 +94,8 @@ const seasons = {
   winter: { name:'Winter', weather:'Icy roads', speed:.72, ground:'#667a83', road:'#303f4d', foliage:'#bad1d4' }
 // End the season configurations.
 };
+// Share light and heavy snowfall settings between the regular shift and Zen.
+const lightSnow={label:'Light snow',count:52,wind:12}, heavySnow={label:'Heavy snow',count:112,wind:33};
 // Define each district's grid, season, duration, and average arrival interval.
 const stages = [
   // Introduce signals on a small grid in dry conditions.
@@ -97,7 +107,7 @@ const stages = [
   // Open a larger district with a higher volume of dry-road traffic.
   { name:'Metro Core', size:5, season:seasons.summer, length:45, pace:.47 },
   // Introduce light snowfall and icy roads on a tighter grid.
-  { name:'Riverside', size:4, season:seasons.winter, length:45, pace:.56, snow:{ label:'Light snow', count:52, wind:12 } },
+  { name:'Riverside', size:4, season:seasons.winter, length:45, pace:.56, snow:lightSnow },
   // Expand onto wet roads and increase the number of arrivals.
   { name:'Harborfront', size:6, season:seasons.spring, length:45, pace:.39 },
   // Compress traffic onto a smaller autumn grid.
@@ -105,11 +115,40 @@ const stages = [
   // Reach the largest grid while traffic returns to full speed.
   { name:'Innovation District', size:7, season:seasons.summer, length:45, pace:.30 },
   // Bring heavier, windier snow to the airport district.
-  { name:'Airport Exchange', size:5, season:seasons.winter, length:50, pace:.43, snow:{ label:'Heavy snow', count:112, wind:33 } },
+  { name:'Airport Exchange', size:5, season:seasons.winter, length:50, pace:.43, snow:heavySnow },
   // Combine a mid-sized grid with heavy autumn traffic for the finale.
   { name:'Grand Junction', size:6, season:seasons.autumn, length:50, pace:.30 }
 // End the wave configuration.
 ];
+// Zen mode | Run a single configurable district with standard traffic rules.
+// Hold the locked settings for the current Zen run, or use the campaign when absent.
+let zenDistrict=null;
+// Pick the district used by traffic, signals, and drawing.
+function currentDistrict(){return zenDistrict??stages[stage];}
+// Use the same setup controls on the briefing and results screens.
+function updatePlayModeSettings(){
+  // Restrict changes to the start or end of a run.
+  const canChoose=mode==='ready'||mode==='done';
+  // Only show the settings for the selected mode.
+  const chooseZen=$('playMode').value==='zen';
+  // Show or hide the mode selector and its corresponding settings.
+  $('playModePicker').hidden=!canChoose;$('difficultyPicker').hidden=!canChoose||chooseZen;
+  // Show the three Zen controls together when that mode is selected.
+  $('zenSettings').hidden=!canChoose||!chooseZen;
+// End mode setup visibility.
+}
+// Read the Zen settings at the start of a run.
+function readZenDistrict(){
+  // Read the selected grid dimensions, weather, and time limit from the setup controls.
+  const size=Number($('zenGrid').value), weather=$('zenWeather').value, limit=Number($('zenTime').value);
+  // Match snowy choices to winter speeds and the selected snowfall density.
+  const snow=weather==='lightSnow'?lightSnow:weather==='heavySnow'?heavySnow:null;
+  // Resolve dry or seasonal road conditions when there is no snow.
+  const season=snow?seasons.winter:seasons[weather]??seasons.summer;
+  // Use an endless clock for zero and scale arrival rates to the selected grid.
+  return {name:'Zen district',size,season,snow,length:limit||Infinity,pace:1.08-size*.115};
+// End Zen district setup.
+}
 // Difficulty | Adjust arrival intervals and the queue allowance without changing the weather.
 const difficulties = {
   // Give players more time between arrivals and tolerate longer queues.
@@ -180,7 +219,7 @@ function tree(x,y,s){
   // Paint the dark circular base of the canopy.
   bg.fillStyle='#284f40';bg.beginPath();bg.arc(x,y,s,0,Math.PI*2);bg.fill();
   // Color the canopy highlight with the current season's foliage.
-  bg.fillStyle=stages[stage].season.foliage;bg.beginPath();bg.arc(x-2,y-2,s*.62,0,Math.PI*2);bg.fill();
+  bg.fillStyle=currentDistrict().season.foliage;bg.beginPath();bg.arc(x-2,y-2,s*.62,0,Math.PI*2);bg.fill();
 // End the tree drawing helper.
 }
 // Draw a building with a roof and two projected walls.
@@ -196,7 +235,7 @@ function building(x,y,w,h,seed){
   // Draw the side wall to the right of the roof.
   polygon(bg,[[x+w,y],[x+w+rise,y+rise],[x+w+rise,y+h+rise],[x+w,y+h]],side);
   // Paint the roof, using a pale snow cap in snowy districts.
-  bg.fillStyle=stages[stage].snow?'#b1c4c9':roof;bg.fillRect(x,y,w,h);
+  bg.fillStyle=currentDistrict().snow?'#b1c4c9':roof;bg.fillRect(x,y,w,h);
   // Outline the roof with a subtle inset border.
   bg.strokeStyle='#d1e2c627';bg.strokeRect(x+2,y+2,w-4,h-4);
   // Add a small rooftop fixture whose size follows the building.
@@ -208,9 +247,9 @@ function building(x,y,w,h,seed){
 // Rebuild the static city layer whenever the grid changes.
 function paintCity(){
   // Fill the cached canvas with the current season's ground color.
-  bg.fillStyle=stages[stage].season.ground;bg.fillRect(0,0,W,H);
+  bg.fillStyle=currentDistrict().season.ground;bg.fillRect(0,0,W,H);
   // Use the wave's snowfall settings when decorating the blocks below.
-  const snow=stages[stage].snow;
+  const snow=currentDistrict().snow;
   // Include the map boundaries alongside road centers so edge blocks can be drawn.
   const edgesX=[-ROAD/2,...xs,W+ROAD/2], edgesY=[-ROAD/2,...ys,H+ROAD/2];
   // Walk the horizontal bands between neighboring road centers.
@@ -258,7 +297,7 @@ function paintCity(){
   // End the loop over block rows.
   }
   // Use the season's asphalt color for both road orientations.
-  bg.fillStyle=stages[stage].season.road;
+  bg.fillStyle=currentDistrict().season.road;
   // Paint each vertical street across the full map height.
   for(const x of xs)bg.fillRect(x-ROAD/2,0,ROAD,H);
   // Paint each horizontal street across the full map width.
@@ -305,7 +344,7 @@ function paintCity(){
 // Build the roads and interactive signals for the selected wave.
 function buildGrid(){
   // Read the wave grid size and season once for the map and its signal handlers.
-  const {size:n,season}=stages[stage];
+  const {size:n,season}=currentDistrict();
   // Space the vertical road centers evenly across the map.
   xs=Array.from({length:n},(_,i)=>Math.round(W*(i+1)/(n+1)));
   // Space the horizontal road centers evenly down the map.
@@ -337,9 +376,9 @@ function buildGrid(){
   // Repaint the static map with the new road geometry.
   paintCity();
   // Match falling snow to the map that was just built, even between waves.
-  snowflakes=makeSnowflakes(stages[stage].snow);
+  snowflakes=makeSnowflakes(currentDistrict().snow);
   // Display the current wave's district name.
-  $('district').textContent=stages[stage].name;
+  $('district').textContent=currentDistrict().name;
   // Display the grid dimensions beside the district name.
   $('mapSize').textContent=n+' × '+n+' GRID';
 // End grid creation.
@@ -409,7 +448,7 @@ function admitCars(){
 // Advance the traffic simulation by the elapsed frame time in seconds.
 function step(dt){
   // Read the wave timing and the selected shift difficulty.
-  const config=stages[stage], rules=difficulties[difficulty];
+  const config=currentDistrict(), rules=difficulties[zenDistrict?'medium':difficulty];
   // Advance the wave clock and count down to the next arrival.
   elapsed+=dt;spawnTimer-=dt;
   // Handle every arrival whose scheduled time has passed.
@@ -500,8 +539,8 @@ function step(dt){
   if(risk>=100){finish(false);return;}
   // Check whether the player has survived the entire wave.
   if(elapsed>=config.length){
-    // Award a win immediately after the final wave.
-    if(stage===stages.length-1){finish(true);return;}
+    // End a timed Zen run or award a win after the campaign finale.
+    if(zenDistrict||stage===stages.length-1){finish(true);return;}
     // Select the next district and freeze traffic at the wave transition.
     stage++;mode='between';
     // Read the next wave's district, grid size, and road conditions.
@@ -648,21 +687,33 @@ function seasonSummary(season,snow){
   return season.name+' · '+weather+' · '+speed;
 // End the weather label formatter.
 }
+// Format a whole number of seconds for the dashboard and final report.
+function formatTime(seconds){return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');}
 // Copy the simulation's current statistics into the dashboard.
 function updateHud(){
-  // Display the one-based wave number and the total wave count.
-  $('wave').textContent=(stage+1)+'/'+stages.length;
+  // Show the current run type and the selected district details.
+  const district=currentDistrict();
+  // Label the first metric for either the campaign or Zen.
+  $('waveLabel').textContent=zenDistrict?'Mode':'Wave';
+  // Display Zen or the one-based campaign wave number.
+  $('wave').textContent=zenDistrict?'Zen':(stage+1)+'/'+stages.length;
   // Display the total vehicles cleared across this shift.
   $('cleared').textContent=cleared;
   // Display the number of cars currently waiting.
   $('waiting').textContent=waiting;
-  // Show the full next-wave duration during expansion, otherwise round remaining seconds up.
-  const time=mode==='between'?stages[stage].length:Math.max(0,Math.ceil(stages[stage].length-elapsed));
-  // Format the timer as minutes and two-digit seconds.
-  $('timer').textContent=Math.floor(time/60)+':'+String(time%60).padStart(2,'0');
+  // Count up for endless Zen or count down for any timed run.
+  const endless=district.length===Infinity;
+  // Use the full next wave duration during the campaign briefing.
+  const time=endless?Math.floor(elapsed):mode==='between'?district.length:Math.max(0,Math.ceil(district.length-elapsed));
+  // Explain whether the displayed time is elapsed or remaining.
+  $('timerLabel').textContent=endless?'Time played':'Time left';
+  // Display the timer in minutes and seconds.
+  $('timer').textContent=formatTime(time);
   // Show the current district's season, including its speed multiplier.
-  $('conditions').textContent=seasonSummary(stages[stage].season,stages[stage].snow);
-  // Show the best score for the current shift's difficulty.
+  $('conditions').textContent=seasonSummary(district.season,district.snow);
+  // Keep Zen scores separate from campaign best scores.
+  $('best').hidden=Boolean(zenDistrict);
+  // Show the best score for the current campaign difficulty.
   $('best').textContent=difficulties[difficulty].name+' best · '+bestScores[difficulty]+' cleared';
   // Round the risk level down to a whole percentage for display.
   const pct=Math.floor(risk);
@@ -683,8 +734,8 @@ function setOverlay(label,title,copy,action){
   $('dialogLabel').textContent=label;$('dialogTitle').textContent=title;
   // Set the explanatory text and the action button caption.
   $('dialogText').textContent=copy;$('action').textContent=action;
-  // Offer the difficulty selector after a completed shift, while keeping it hidden during breaks.
-  $('difficultyPicker').hidden=mode!=='done';
+  // Offer a new mode choice on the results screen and hide setup during breaks.
+  updatePlayModeSettings();
   // Show the overlay, disable signal interaction, and hide the redundant pause button.
   $('overlay').hidden=false;$('lights').inert=true;$('pause').hidden=true;
   // Stop any current voice line during breaks, transitions, and results.
@@ -699,9 +750,11 @@ function setOverlay(label,title,copy,action){
 }
 // Start the selected wave or reset the entire shift.
 function start(reset){
-  // Read the chosen difficulty only when starting a new shift.
+  // Read the chosen mode and settings only when starting a new run.
   if(reset){
-    // Use Medium if the selection is missing or invalid.
+    // Lock the Zen district for the whole run, or select the campaign.
+    zenDistrict=$('playMode').value==='zen'?readZenDistrict():null;
+    // Use Medium if the campaign difficulty is missing or invalid.
     const selected=$('difficulty').value;
     // Keep this setting for all waves in the shift.
     difficulty=Object.hasOwn(difficulties,selected)?selected:'medium';
@@ -744,8 +797,20 @@ function pause(){
 }
 // Conclude the shift with a victory or gridlock result.
 function finish(win){
-  // Mark the shift as finished and update the record only for the played difficulty.
-  mode='done';bestScores[difficulty]=Math.max(bestScores[difficulty],cleared);
+  // Mark the run finished before showing a result.
+  mode='done';
+  // Report Zen results without changing campaign records.
+  if(zenDistrict){
+    // Show how many vehicles cleared and how long the custom district lasted.
+    const result='Vehicles cleared: '+cleared+'. Time played: '+formatTime(Math.floor(elapsed))+'.';
+    // Distinguish completing a timed run from gridlock.
+    setOverlay('Zen mode',win?'Time limit reached':'Gridlock',result,'Play again');
+    // Keep the campaign record logic out of Zen.
+    return;
+  // End Zen results.
+  }
+  // Update the record only for the played campaign difficulty.
+  bestScores[difficulty]=Math.max(bestScores[difficulty],cleared);
   // Save that difficulty's record for the next visit if browser storage is available.
   try{localStorage.setItem(bestKey(difficulty),bestScores[difficulty]);}catch{}
   // Select the result heading based on whether the player won.
@@ -1004,6 +1069,8 @@ $('action').addEventListener('click',()=>{
   else start(mode!=='between');
 // End the overlay button handler.
 });
+// Reveal only the controls relevant to the selected mode.
+$('playMode').addEventListener('change',updatePlayModeSettings);
 // Bind the Pause button to the pause toggle.
 $('pause').addEventListener('click',pause);
 // Bind the Restart button to the full shift reset.
