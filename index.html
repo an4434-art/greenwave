@@ -19,6 +19,8 @@
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 274px;gap:15px;align-items:start}.card{border:1px solid var(--line);border-radius:11px;background:var(--panel);overflow:hidden}.maphead,.mapfoot{display:flex;gap:10px 18px;align-items:center;justify-content:space-between;padding:13px 16px}.maphead strong{font-size:15px}.mono{font-family:ui-monospace,monospace;color:var(--muted);font-size:13px}.map{position:relative;aspect-ratio: 820 / 570;background:#172728;overflow:hidden}canvas{display:block;width:100%;height:100%}.lights{position:absolute;inset:0;pointer-events:none}.signal{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);width:clamp(26px,4.5vw,42px);height:clamp(26px,4.5vw,42px);display:grid;place-items:center;border:1px solid #577565;border-radius:50%;background:#13221f;color:var(--green);box-shadow:0 2px 8px #08120eaa;font-size:clamp(16px,2.4vw,24px);line-height:1;font-weight:900;padding:0}.signal:hover{background:#314637;border-color:var(--green)}.signal.amber{color:#ffcf6f;border-color:#ffcf6f}.signal.busy{box-shadow:0 0 0 3px #ff8a7666,0 2px 8px #08120eaa}.legend{display:flex;flex-wrap:wrap;gap:14px}.legend span{display:inline-flex;align-items:center;gap:6px}.swatch{width:8px;height:8px;border-radius:50%;background:var(--green)}.swatch.wait{background:var(--red)}
 /* Style the sidebar metrics, risk gauge, instructions, and map overlay. */
 .side{display:grid;gap:12px}.pane{padding:15px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:15px}.num{font:750 29px ui-monospace,monospace;letter-spacing:-.06em;margin-top:3px}.stats .label{font-size:11px}.meterHead{display:flex;justify-content:space-between;align-items:center;gap:10px}.track{height:7px;background:#25363e;border-radius:8px;overflow:hidden;margin:10px 0 6px}.fill{height:100%;width:0;background:var(--green);transition:width .2s,background .2s}.hint{color:var(--muted);font-size:13px;line-height:1.5;margin:9px 0 0}.help{display:grid;gap:10px;margin-top:12px}.tip{display:flex;gap:9px;align-items:start;color:#c2d0d3;font-size:14px;line-height:1.42}.tip b{color:var(--green);min-width:20px;font-family:ui-monospace,monospace}.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#09151565;padding:14px}.dialog{text-align:center;background:#111d23f5;border:1px solid #52695e;border-radius:12px;box-shadow:0 16px 55px #0007;padding:clamp(13px,3.1vw,28px);max-width:380px}.dialog h2{font-size:clamp(23px,4vw,35px);margin:4px 0;line-height:1.05}.dialog p{color:#c2d0d3;margin:10px 0 15px;line-height:1.4}.dialog .eyebrow{font-size:12px}.danger{color:var(--red)}
+/* Keep the labeled difficulty selector compact and visibly focusable. */
+.difficulty{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 14px}.difficulty select{appearance:none;font:inherit;color:var(--ink);border:1px solid #52695e;border-radius:7px;padding:6px 30px 6px 9px;background:#1c2b2f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23b9fa83' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 9px center/10px}.difficulty select:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 /* Stack the layout on tablets and tighten control spacing on narrow phones. */
 @media(max-width:820px){.layout{grid-template-columns:1fr}.side{grid-template-columns:1fr 1fr}.instructions{grid-column:1/-1}.shell{padding-top:15px}.mapfoot{flex-wrap:wrap}.top{margin-bottom:21px}}@media(max-width:420px){.title{align-items:start;flex-direction:column}.top small{display:none}.maphead,.mapfoot,.pane{padding:10px}.side{gap:8px}.stats{gap:6px}.dialog p{font-size:13px}.dialog .primary{padding:6px 12px}}
 <!-- End the embedded stylesheet. --></style>
@@ -32,11 +34,13 @@
 <!-- Open the labeled city map region. --><section class="card" aria-label="City map">
 <!-- Provide placeholders for the current district and intersection grid size. --><div class="maphead"><strong id="district">Old Town</strong><span class="mono" id="mapSize">2 × 2 GRID</span></div>
 <!-- Layer accessible signals above a decorative canvas with fixed drawing coordinates. --><div class="map" id="map"><canvas id="city" width="820" height="570" aria-hidden="true"></canvas><div class="lights" id="lights"></div>
-<!-- Show the briefing overlay that the script also reuses for pauses and results. --><div class="overlay" id="overlay"><div class="dialog"><div class="eyebrow" id="dialogLabel">Shift briefing</div><h2 id="dialogTitle">Traffic control</h2><p id="dialogText">Switch lights to clear queues. Watch for changing grid sizes and slower roads as the seasons change.</p><button class="primary" id="action">Start shift</button></div></div></div>
+<!-- Show the briefing overlay that the script also reuses for pauses and results. --><div class="overlay" id="overlay"><div class="dialog"><div class="eyebrow" id="dialogLabel">Shift briefing</div><h2 id="dialogTitle">Traffic control</h2><p id="dialogText">Switch lights to clear queues. Watch for changing grid sizes and slower roads as the seasons change.</p>
+<!-- Let players choose the difficulty before a shift and after a result. --><div class="difficulty" id="difficultyPicker"><label for="difficulty">Difficulty</label><select id="difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></div>
+<!-- Start, resume, advance, or replay a shift through the shared overlay action. --><button class="primary" id="action">Start shift</button></div></div></div>
 <!-- Explain the signal and queue colors and advertise the pause shortcut. --><div class="mapfoot mono"><div class="legend"><span><i class="swatch"></i>Green direction</span><span><i class="swatch wait"></i>Waiting vehicles</span></div><span>SPACE · PAUSE</span></div>
 <!-- Close the city map region. --></section>
 <!-- Open the complementary traffic dashboard. --><aside class="side" aria-label="Traffic dashboard">
-<!-- Provide live fields for the wave, scores, queue count, and remaining time. --><section class="card pane"><h2>Shift overview</h2><div class="stats"><div><div class="label">Wave</div><div class="num" id="wave">1/10</div></div><div><div class="label">Cleared</div><div class="num" id="cleared">0</div></div><div><div class="label">Waiting</div><div class="num" id="waiting">0</div></div><div><div class="label">Time left</div><div class="num" id="timer">0:30</div></div></div><p class="hint" id="conditions">Summer · Dry roads · Full speed</p><p class="hint" id="best">Best shift · 0 cleared</p></section>
+<!-- Provide live fields for the wave, scores, queue count, and remaining time. --><section class="card pane"><h2>Shift overview</h2><div class="stats"><div><div class="label">Wave</div><div class="num" id="wave">1/10</div></div><div><div class="label">Cleared</div><div class="num" id="cleared">0</div></div><div><div class="label">Waiting</div><div class="num" id="waiting">0</div></div><div><div class="label">Time left</div><div class="num" id="timer">0:30</div></div></div><p class="hint" id="conditions">Summer · Dry roads · Full speed</p><p class="hint" id="best">Medium best · 0 cleared</p></section>
 <!-- Expose gridlock risk as both a colored bar and an accessible numeric meter. --><section class="card pane"><div class="meterHead"><h2>Gridlock risk</h2><span class="mono" id="riskText">0%</span></div><div class="track" role="meter" aria-label="Gridlock risk" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="meter"><div class="fill" id="riskBar"></div></div><p class="hint">Long queues raise risk. Clear them before it reaches 100%.</p></section>
 <!-- Explain how to switch signals, coordinate a route, and finish the shift. --><section class="card pane instructions"><h2>How to play</h2><div class="help"><div class="tip"><b>↔</b><span>Click or tap a signal to swap between east–west and north–south green.</span></div><div class="tip"><b>↳</b><span>Give neighboring lights the same green direction to move a line of cars through.</span></div><div class="tip"><b>+</b><span>Survive ten waves. Grid sizes can grow or shrink, and seasonal road conditions change vehicle speeds.</span></div></div></section>
 <!-- Close the dashboard. --></aside>
@@ -101,6 +105,26 @@ const stages = [
   { name:'Grand Junction', size:6, season:seasons.autumn, length:50, pace:.30 }
 // End the wave configuration.
 ];
+// Difficulty | Adjust arrival intervals and the queue allowance without changing the weather.
+const difficulties = {
+  // Give players more time between arrivals and tolerate longer queues.
+  easy: { name:'Easy', interval:1.30, queueAllowance:1.35 },
+  // Preserve the original arrival and congestion settings.
+  medium: { name:'Medium', interval:1, queueAllowance:.90 },
+  // Send vehicles more frequently and let shorter queues raise risk.
+  hard: { name:'Hard', interval:.84, queueAllowance:.60 }
+// End the difficulty settings.
+};
+// Track the difficulty selected at the start of the current shift.
+let difficulty='medium';
+// Use the original key for Medium so previous best scores carry over.
+function bestKey(level){return level==='medium'?'greenwave-best':'greenwave-best-'+level;}
+// Read a difficulty's best score, using zero if storage is unavailable.
+function readBest(level){
+  // Fall back to an empty score if the browser blocks local storage.
+  try{return Number(localStorage.getItem(bestKey(level)))||0;}catch{return 0;}
+// End the best-score lookup.
+}
 // Define building palettes in roof, front, and side color order.
 const palettes = [
   // Add green and tan palettes for the first two building styles.
@@ -122,9 +146,9 @@ const bg = blockLayer.getContext('2d');
 // Initialize the shift mode, timers, cleared count, and congestion metrics.
 let mode='ready', stage=0, elapsed=0, spawnTimer=0, cleared=0, risk=0, waiting=0;
 // Initialize vehicle lists, intersection coordinates, the frame clock, and the best score.
-let cars=[], boundary=[], signals=[], xs=[], ys=[], last=0, best=0;
-// Read the best score when browser storage is available.
-try { best=Number(localStorage.getItem('greenwave-best')) || 0; } catch {}
+let cars=[], boundary=[], signals=[], xs=[], ys=[], last=0;
+// Keep per-difficulty records in memory as well as browser storage.
+const bestScores={easy:readBest('easy'),medium:readBest('medium'),hard:readBest('hard')};
 // City art | Stable procedural details cached on an offscreen canvas.
 // Define a deterministic pseudo-random function for decorative details.
 const random = (x,y) => {
@@ -375,16 +399,16 @@ function admitCars(){
 // Simulation | Admit arrivals, move vehicles, measure congestion, and advance waves.
 // Advance the traffic simulation by the elapsed frame time in seconds.
 function step(dt){
-  // Read the timing and difficulty for this wave.
-  const config=stages[stage];
+  // Read the wave timing and the selected shift difficulty.
+  const config=stages[stage], rules=difficulties[difficulty];
   // Advance the wave clock and count down to the next arrival.
   elapsed+=dt;spawnTimer-=dt;
   // Handle every arrival whose scheduled time has passed.
   while(spawnTimer<=0){
     // Create the arrival at the boundary before checking whether it can enter.
     boundary.push(makeCar());
-    // Add a randomized interval around the wave's target arrival pace.
-    spawnTimer+=config.pace*(.62+Math.random()*.76);
+    // Jitter the arrival interval after scaling it for the selected difficulty.
+    spawnTimer+=config.pace*rules.interval*(.62+Math.random()*.76);
   // End the arrival loop.
   }
   // Admit as many waiting vehicles as the lane entrances allow.
@@ -455,8 +479,8 @@ function step(dt){
   waiting=boundary.length+cars.filter(c=>c.stopped).length;
   // Measure crowding from queues beyond two cars per signal and all outside arrivals.
   const severe=flat.reduce((sum,s)=>sum+Math.max(0,s.queue-2),0)+boundary.length;
-  // Subtract a congestion allowance that grows with the number of roads.
-  const pressure=severe-Math.ceil(xs.length*.9);
+  // Scale the congestion allowance with grid size and difficulty.
+  const pressure=severe-Math.ceil(xs.length*rules.queueAllowance);
   // Raise risk with excessive pressure, cap the rise per second, or drain it otherwise.
   risk=Math.max(0,Math.min(100,risk+dt*(pressure>0?Math.min(19,pressure*1.3):-8)));
   // Refresh the displayed state of every intersection after recomputing queues.
@@ -575,8 +599,8 @@ function updateHud(){
   $('timer').textContent=Math.floor(time/60)+':'+String(time%60).padStart(2,'0');
   // Show the current district's season, including its speed multiplier.
   $('conditions').textContent=seasonSummary(stages[stage].season);
-  // Show the best completed shift score saved in this browser.
-  $('best').textContent='Best shift · '+best+' cleared';
+  // Show the best score for the current shift's difficulty.
+  $('best').textContent=difficulties[difficulty].name+' best · '+bestScores[difficulty]+' cleared';
   // Round the risk level down to a whole percentage for display.
   const pct=Math.floor(risk);
   // Display the numeric risk beside the gauge heading.
@@ -596,6 +620,8 @@ function setOverlay(label,title,copy,action){
   $('dialogLabel').textContent=label;$('dialogTitle').textContent=title;
   // Set the explanatory text and the action button caption.
   $('dialogText').textContent=copy;$('action').textContent=action;
+  // Offer the difficulty selector after a completed shift, while keeping it hidden during breaks.
+  $('difficultyPicker').hidden=mode!=='done';
   // Show the overlay, disable signal interaction, and hide the redundant pause button.
   $('overlay').hidden=false;$('lights').inert=true;$('pause').hidden=true;
   // Focus the overlay action for keyboard users.
@@ -604,8 +630,16 @@ function setOverlay(label,title,copy,action){
 }
 // Start the selected wave or reset the entire shift.
 function start(reset){
-  // Reset the wave index and total score for a brand-new shift.
-  if(reset){stage=0;cleared=0;}
+  // Read the chosen difficulty only when starting a new shift.
+  if(reset){
+    // Use Medium if the selection is missing or invalid.
+    const selected=$('difficulty').value;
+    // Keep this setting for all waves in the shift.
+    difficulty=Object.hasOwn(difficulties,selected)?selected:'medium';
+    // Reset the wave index and total score.
+    stage=0;cleared=0;
+  // End the shift reset.
+  }
   // Reset the current wave timers, risk, and traffic lists.
   elapsed=0;spawnTimer=.25;risk=0;waiting=0;cars=[];boundary=[];
   // Enter running mode and build the current district.
@@ -634,10 +668,10 @@ function pause(){
 }
 // Conclude the shift with a victory or gridlock result.
 function finish(win){
-  // Mark the shift as finished and update the best score.
-  mode='done';best=Math.max(best,cleared);
-  // Persist the score when storage is available, keeping the current session usable otherwise.
-  try{localStorage.setItem('greenwave-best',best);}catch{}
+  // Mark the shift as finished and update the record only for the played difficulty.
+  mode='done';bestScores[difficulty]=Math.max(bestScores[difficulty],cleared);
+  // Save that difficulty's record for the next visit if browser storage is available.
+  try{localStorage.setItem(bestKey(difficulty),bestScores[difficulty]);}catch{}
   // Select the result heading based on whether the player won.
   setOverlay(win?'Shift complete':'Shift ended',win?'City still moving':'Gridlock',
     // Report vehicles cleared and waves reached, then offer another attempt.
