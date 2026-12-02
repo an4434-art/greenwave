@@ -32,13 +32,13 @@
 <!-- Open the labeled city map region. --><section class="card" aria-label="City map">
 <!-- Provide placeholders for the current district and intersection grid size. --><div class="maphead"><strong id="district">Old Town</strong><span class="mono" id="mapSize">2 × 2 GRID</span></div>
 <!-- Layer accessible signals above a decorative canvas with fixed drawing coordinates. --><div class="map" id="map"><canvas id="city" width="820" height="570" aria-hidden="true"></canvas><div class="lights" id="lights"></div>
-<!-- Show the briefing overlay that the script also reuses for pauses and results. --><div class="overlay" id="overlay"><div class="dialog"><div class="eyebrow" id="dialogLabel">Shift briefing</div><h2 id="dialogTitle">Traffic control</h2><p id="dialogText">Switch the lights to clear queues. The city expands as your shift goes on.</p><button class="primary" id="action">Start shift</button></div></div></div>
+<!-- Show the briefing overlay that the script also reuses for pauses and results. --><div class="overlay" id="overlay"><div class="dialog"><div class="eyebrow" id="dialogLabel">Shift briefing</div><h2 id="dialogTitle">Traffic control</h2><p id="dialogText">Switch lights to clear queues. Watch for changing grid sizes and slower roads as the seasons change.</p><button class="primary" id="action">Start shift</button></div></div></div>
 <!-- Explain the signal and queue colors and advertise the pause shortcut. --><div class="mapfoot mono"><div class="legend"><span><i class="swatch"></i>Green direction</span><span><i class="swatch wait"></i>Waiting vehicles</span></div><span>SPACE · PAUSE</span></div>
 <!-- Close the city map region. --></section>
 <!-- Open the complementary traffic dashboard. --><aside class="side" aria-label="Traffic dashboard">
-<!-- Provide live fields for the wave, scores, queue count, and remaining time. --><section class="card pane"><h2>Shift overview</h2><div class="stats"><div><div class="label">Wave</div><div class="num" id="wave">1/10</div></div><div><div class="label">Cleared</div><div class="num" id="cleared">0</div></div><div><div class="label">Waiting</div><div class="num" id="waiting">0</div></div><div><div class="label">Time left</div><div class="num" id="timer">0:30</div></div></div><p class="hint" id="best">Best shift · 0 cleared</p></section>
+<!-- Provide live fields for the wave, scores, queue count, and remaining time. --><section class="card pane"><h2>Shift overview</h2><div class="stats"><div><div class="label">Wave</div><div class="num" id="wave">1/10</div></div><div><div class="label">Cleared</div><div class="num" id="cleared">0</div></div><div><div class="label">Waiting</div><div class="num" id="waiting">0</div></div><div><div class="label">Time left</div><div class="num" id="timer">0:30</div></div></div><p class="hint" id="conditions">Summer · Dry roads · Full speed</p><p class="hint" id="best">Best shift · 0 cleared</p></section>
 <!-- Expose gridlock risk as both a colored bar and an accessible numeric meter. --><section class="card pane"><div class="meterHead"><h2>Gridlock risk</h2><span class="mono" id="riskText">0%</span></div><div class="track" role="meter" aria-label="Gridlock risk" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="meter"><div class="fill" id="riskBar"></div></div><p class="hint">Long queues raise risk. Clear them before it reaches 100%.</p></section>
-<!-- Explain how to switch signals, coordinate a route, and finish the shift. --><section class="card pane instructions"><h2>How to play</h2><div class="help"><div class="tip"><b>↔</b><span>Click or tap a signal to swap between east–west and north–south green.</span></div><div class="tip"><b>↳</b><span>Give neighboring lights the same green direction to move a line of cars through.</span></div><div class="tip"><b>+</b><span>Survive ten waves as the grid grows from 4 to 49 intersections.</span></div></div></section>
+<!-- Explain how to switch signals, coordinate a route, and finish the shift. --><section class="card pane instructions"><h2>How to play</h2><div class="help"><div class="tip"><b>↔</b><span>Click or tap a signal to swap between east–west and north–south green.</span></div><div class="tip"><b>↳</b><span>Give neighboring lights the same green direction to move a line of cars through.</span></div><div class="tip"><b>+</b><span>Survive ten waves. Grid sizes can grow or shrink, and seasonal road conditions change vehicle speeds.</span></div></div></section>
 <!-- Close the dashboard. --></aside>
 <!-- Close the map and dashboard layout. --></div>
 <!-- Close the main landmark. --></main>
@@ -64,28 +64,41 @@ const vehicles = {
   bike: { length:12, width:5, speed:104 }
 // End the vehicle specifications.
 };
-// Define each wave's district, grid size, duration, and average arrival interval.
+// Seasons | Weather changes cruising speed, signal clearance time, and the map palette.
+// Define each season's road conditions, speed multiplier, and ground, road, and foliage colors.
+const seasons = {
+  // Spring showers slow traffic slightly and darken the pavement.
+  spring: { name:'Spring', weather:'Wet roads', speed:.90, ground:'#263a35', road:'#2c414b', foliage:'#60916e' },
+  // Dry summer roads establish the baseline speed.
+  summer: { name:'Summer', weather:'Dry roads', speed:1, ground:'#203431', road:'#26343b', foliage:'#46735a' },
+  // Fallen leaves slow vehicles on autumn roads.
+  autumn: { name:'Autumn', weather:'Fallen leaves', speed:.83, ground:'#3b342b', road:'#353b41', foliage:'#ba7745' },
+  // Winter ice takes the most speed off vehicles and gives the city a frosted palette.
+  winter: { name:'Winter', weather:'Icy roads', speed:.72, ground:'#667a83', road:'#303f4d', foliage:'#bad1d4' }
+// End the season configurations.
+};
+// Define each district's grid, season, duration, and average arrival interval.
 const stages = [
-  // Start with four intersections and the slowest arrivals.
-  { name:'Old Town', size:2, length:30, pace:.90 },
-  // Grow to nine intersections and shorten the time between arrivals.
-  { name:'Market District', size:3, length:35, pace:.69 },
-  // Grow to sixteen intersections for the third wave.
-  { name:'Central Station', size:4, length:40, pace:.53 },
-  // Add a fifth row and column at the end of the opening four waves.
-  { name:'Metro Core', size:5, length:45, pace:.42 },
-  // Expand to 36 intersections for the first new district.
-  { name:'Riverside', size:6, length:45, pace:.39 },
-  // Give players another 6-by-6 district with heavier traffic.
-  { name:'Harborfront', size:6, length:45, pace:.36 },
-  // Reach the full 49-intersection grid.
-  { name:'University Quarter', size:7, length:45, pace:.34 },
-  // Raise arrival frequency across the full-size grid.
-  { name:'Innovation District', size:7, length:45, pace:.31 },
-  // Introduce a longer wave with more frequent arrivals.
-  { name:'Airport Exchange', size:7, length:50, pace:.28 },
-  // Save the busiest traffic for the final wave.
-  { name:'Grand Junction', size:7, length:50, pace:.25 }
+  // Introduce signals on a small grid in dry conditions.
+  { name:'Old Town', size:2, season:seasons.summer, length:30, pace:.90 },
+  // Add a row and column while introducing wet roads.
+  { name:'Market District', size:3, season:seasons.spring, length:35, pace:.72 },
+  // Keep the same grid while fallen leaves reduce speed further.
+  { name:'Central Station', size:3, season:seasons.autumn, length:40, pace:.64 },
+  // Open a larger district with a higher volume of dry-road traffic.
+  { name:'Metro Core', size:5, season:seasons.summer, length:45, pace:.47 },
+  // Tighten the grid while introducing ice and longer signal clearances.
+  { name:'Riverside', size:4, season:seasons.winter, length:45, pace:.56 },
+  // Expand onto wet roads and increase the number of arrivals.
+  { name:'Harborfront', size:6, season:seasons.spring, length:45, pace:.39 },
+  // Compress traffic onto a smaller autumn grid.
+  { name:'University Quarter', size:4, season:seasons.autumn, length:45, pace:.40 },
+  // Reach the largest grid while traffic returns to full speed.
+  { name:'Innovation District', size:7, season:seasons.summer, length:45, pace:.30 },
+  // Return to a smaller grid with icy roads and a longer timer.
+  { name:'Airport Exchange', size:5, season:seasons.winter, length:50, pace:.43 },
+  // Combine a mid-sized grid with heavy autumn traffic for the finale.
+  { name:'Grand Junction', size:6, season:seasons.autumn, length:50, pace:.30 }
 // End the wave configuration.
 ];
 // Define building palettes in roof, front, and side color order.
@@ -137,8 +150,8 @@ function tree(x,y,s){
   bg.fillStyle='#111f20a0';bg.beginPath();bg.ellipse(x+3,y+3,s+1,s*.65,0,0,Math.PI*2);bg.fill();
   // Paint the dark circular base of the canopy.
   bg.fillStyle='#284f40';bg.beginPath();bg.arc(x,y,s,0,Math.PI*2);bg.fill();
-  // Add a smaller highlight to the upper-left of the canopy.
-  bg.fillStyle='#46735a';bg.beginPath();bg.arc(x-2,y-2,s*.62,0,Math.PI*2);bg.fill();
+  // Color the canopy highlight with the current season's foliage.
+  bg.fillStyle=stages[stage].season.foliage;bg.beginPath();bg.arc(x-2,y-2,s*.62,0,Math.PI*2);bg.fill();
 // End the tree drawing helper.
 }
 // Draw a building with a roof and two projected walls.
@@ -165,8 +178,8 @@ function building(x,y,w,h,seed){
 }
 // Rebuild the static city layer whenever the grid changes.
 function paintCity(){
-  // Fill the cached canvas with the base ground color.
-  bg.fillStyle='#203431';bg.fillRect(0,0,W,H);
+  // Fill the cached canvas with the current season's ground color.
+  bg.fillStyle=stages[stage].season.ground;bg.fillRect(0,0,W,H);
   // Include the map boundaries alongside road centers so edge blocks can be drawn.
   const edgesX=[-ROAD/2,...xs,W+ROAD/2], edgesY=[-ROAD/2,...ys,H+ROAD/2];
   // Walk the horizontal bands between neighboring road centers.
@@ -213,8 +226,8 @@ function paintCity(){
     }
   // End the loop over block rows.
   }
-  // Set the asphalt fill color.
-  bg.fillStyle='#26343b';
+  // Use the season's asphalt color for both road orientations.
+  bg.fillStyle=stages[stage].season.road;
   // Paint each vertical street across the full map height.
   for(const x of xs)bg.fillRect(x-ROAD/2,0,ROAD,H);
   // Paint each horizontal street across the full map width.
@@ -260,8 +273,8 @@ function paintCity(){
 // Signals | Grid geometry, accessible controls, and phase transitions.
 // Build the roads and interactive signals for the selected wave.
 function buildGrid(){
-  // Read the current wave's number of road rows and columns.
-  const n=stages[stage].size;
+  // Read the wave grid size and season once for the map and its signal handlers.
+  const {size:n,season}=stages[stage];
   // Space the vertical road centers evenly across the map.
   xs=Array.from({length:n},(_,i)=>Math.round(W*(i+1)/(n+1)));
   // Space the horizontal road centers evenly down the map.
@@ -280,8 +293,8 @@ function buildGrid(){
     button.addEventListener('click',()=>{
       // Ignore clicks while the shift is stopped or the light is already changing.
       if(mode!=='running'||signal.hold>0)return;
-      // Flip the green direction and hold both approaches for 0.95 seconds to clear trucks.
-      signal.phase=1-signal.phase;signal.hold=.95;updateSignal(signal);
+      // Extend signal clearance in slower seasons so trucks can finish crossing.
+      signal.phase=1-signal.phase;signal.hold=.95/season.speed;updateSignal(signal);
     // End the signal click handler.
     });
     // Place the button above the canvas and initialize its displayed state.
@@ -396,8 +409,10 @@ function step(dt){
     const s=axis===0?signals[road]?.[index]:signals[index]?.[road];
     // Measure distance along the route to the next intersection center.
     const center=s?(dir===1?positions[index]:end-positions[index]):Infinity;
-    // Read the vehicle's length and travel speed.
-    const {length,speed}=vehicles[car.type];
+    // Read the vehicle's length and scale its cruising speed for the road conditions.
+    const {length,speed:baseSpeed}=vehicles[car.type];
+    // Apply the seasonal multiplier to cars, trucks, and bikes alike.
+    const speed=baseSpeed*config.season.speed;
     // Place the stop line and clearance point just beyond the intersection edges.
     const clearance=ROAD/2+length/2-2;
     // Leave room for both vehicles and the gap between their bumpers.
@@ -454,12 +469,12 @@ function step(dt){
     if(stage===stages.length-1){finish(true);return;}
     // Select the next district and freeze traffic at the wave transition.
     stage++;mode='between';
-    // Read the next grid size so the overlay only announces expansion when it happens.
+    // Read the next wave's district, grid size, and road conditions.
     const next=stages[stage];
-    // Describe the next wave's larger grid or faster arrivals.
-    const change=next.size>config.size?'The next wave brings '+next.size**2+' intersections.':'Expect heavier traffic in the next district.';
+    // Preview the next district's grid and seasonal speed before traffic starts.
+    const briefing=next.size+' × '+next.size+' grid. '+seasonSummary(next.season)+'.';
     // Open the transition overlay and carry the score forward.
-    setOverlay('District change',next.name,cleared+' vehicles cleared so far. '+change,'Next wave');
+    setOverlay('District change',next.name,cleared+' vehicles cleared so far. '+briefing,'Next wave');
   // End the wave completion check.
   }
 // End this simulation step.
@@ -538,6 +553,14 @@ function draw(){
 // End frame rendering.
 }
 // Dashboard | Present the same simulation state visually and accessibly.
+// Format the weather and speed modifier for the dashboard and district briefing.
+function seasonSummary(season){
+  // Present the multiplier as a percentage of dry-road speed.
+  const speed=season.speed===1?'Full speed':Math.round(season.speed*100)+'% of normal speed';
+  // Keep the season, surface condition, and speed together.
+  return season.name+' · '+season.weather+' · '+speed;
+// End the weather label formatter.
+}
 // Copy the simulation's current statistics into the dashboard.
 function updateHud(){
   // Display the one-based wave number and the total wave count.
@@ -550,6 +573,8 @@ function updateHud(){
   const time=mode==='between'?stages[stage].length:Math.max(0,Math.ceil(stages[stage].length-elapsed));
   // Format the timer as minutes and two-digit seconds.
   $('timer').textContent=Math.floor(time/60)+':'+String(time%60).padStart(2,'0');
+  // Show the current district's season, including its speed multiplier.
+  $('conditions').textContent=seasonSummary(stages[stage].season);
   // Show the best completed shift score saved in this browser.
   $('best').textContent='Best shift · '+best+' cleared';
   // Round the risk level down to a whole percentage for display.
