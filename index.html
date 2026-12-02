@@ -19,6 +19,8 @@
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 274px;gap:15px;align-items:start}.card{border:1px solid var(--line);border-radius:11px;background:var(--panel);overflow:hidden}.maphead,.mapfoot{display:flex;gap:10px 18px;align-items:center;justify-content:space-between;padding:13px 16px}.maphead strong{font-size:15px}.mono{font-family:ui-monospace,monospace;color:var(--muted);font-size:13px}.map{position:relative;aspect-ratio: 820 / 570;background:#172728;overflow:hidden}canvas{display:block;width:100%;height:100%}.lights{position:absolute;inset:0;pointer-events:none}.signal{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);width:clamp(26px,4.5vw,42px);height:clamp(26px,4.5vw,42px);display:grid;place-items:center;border:1px solid #577565;border-radius:50%;background:#13221f;color:var(--green);box-shadow:0 2px 8px #08120eaa;font-size:clamp(16px,2.4vw,24px);line-height:1;font-weight:900;padding:0}.signal:hover{background:#314637;border-color:var(--green)}.signal.amber{color:#ffcf6f;border-color:#ffcf6f}.signal.busy{box-shadow:0 0 0 3px #ff8a7666,0 2px 8px #08120eaa}.legend{display:flex;flex-wrap:wrap;gap:14px}.legend span{display:inline-flex;align-items:center;gap:6px}.swatch{width:8px;height:8px;border-radius:50%;background:var(--green)}.swatch.wait{background:var(--red)}
 /* Style the sidebar metrics, risk gauge, instructions, and map overlay. */
 .side{display:grid;gap:12px}.pane{padding:15px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:15px}.num{font:750 29px ui-monospace,monospace;letter-spacing:-.06em;margin-top:3px}.stats .label{font-size:11px}.meterHead{display:flex;justify-content:space-between;align-items:center;gap:10px}.track{height:7px;background:#25363e;border-radius:8px;overflow:hidden;margin:10px 0 6px}.fill{height:100%;width:0;background:var(--green);transition:width .2s,background .2s}.hint{color:var(--muted);font-size:13px;line-height:1.5;margin:9px 0 0}.help{display:grid;gap:10px;margin-top:12px}.tip{display:flex;gap:9px;align-items:start;color:#c2d0d3;font-size:14px;line-height:1.42}.tip b{color:var(--green);min-width:20px;font-family:ui-monospace,monospace}.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#09151565;padding:14px}.dialog{text-align:center;background:#111d23f5;border:1px solid #52695e;border-radius:12px;box-shadow:0 16px 55px #0007;padding:clamp(13px,3.1vw,28px);max-width:380px}.dialog h2{font-size:clamp(23px,4vw,35px);margin:4px 0;line-height:1.05}.dialog p{color:#c2d0d3;margin:10px 0 15px;line-height:1.4}.dialog .eyebrow{font-size:12px}.danger{color:var(--red)}
+/* Keep driver chatter readable while allowing clicks through to the signals. */
+.driver-line{position:absolute;pointer-events:none;left:clamp(76px,var(--speaker-x),calc(100% - 76px));top:var(--speaker-y);width:144px;padding:6px 8px;transform:translate(-50%,calc(-100% - 9px));border:1px solid #9db195;border-radius:8px;background:#edf6e4;color:#1a2b22;text-align:center;font:700 13px/1.25 system-ui,sans-serif;box-shadow:0 2px 6px #0b161a80}.driver-line::after{content:"";position:absolute;left:calc(50% - 5px);bottom:-6px;border:5px solid transparent;border-top-color:#edf6e4;border-bottom:0}.driver-line.below{transform:translate(-50%,9px)}.driver-line.below::after{top:-6px;bottom:auto;border-top:0;border-bottom:5px solid #edf6e4}
 /* Show when the horn sound toggle is off. */
 #sound[aria-pressed="false"]{color:var(--muted);text-decoration:line-through}
 /* Keep the labeled difficulty selector compact and visibly focusable. */
@@ -36,6 +38,7 @@
 <!-- Open the labeled city map region. --><section class="card" aria-label="City map">
 <!-- Provide placeholders for the current district and intersection grid size. --><div class="maphead"><strong id="district">Old Town</strong><span class="mono" id="mapSize">2 × 2 GRID</span></div>
 <!-- Layer accessible signals above a decorative canvas with fixed drawing coordinates. --><div class="map" id="map"><canvas id="city" width="820" height="570" aria-hidden="true"></canvas><div class="lights" id="lights"></div>
+<!-- Show one driver reaction at a time as decorative map text. --><div class="driver-line" id="driverLine" aria-hidden="true" hidden></div>
 <!-- Show the briefing overlay that the script also reuses for pauses and results. --><div class="overlay" id="overlay"><div class="dialog"><div class="eyebrow" id="dialogLabel">Shift briefing</div><h2 id="dialogTitle">Traffic control</h2><p id="dialogText">Switch lights to clear queues. Watch for changing grid sizes and slower roads as the seasons change.</p>
 <!-- Let players choose the difficulty before a shift and after a result. --><div class="difficulty" id="difficultyPicker"><label for="difficulty">Difficulty</label><select id="difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></div>
 <!-- Start, resume, advance, or replay a shift through the shared overlay action. --><button class="primary" id="action">Start shift</button></div></div></div>
@@ -365,7 +368,7 @@ function makeCar(){
   // Keep cars most common, with 17% trucks and 15% bikes.
   const type=appearance<.17?'truck':appearance<.32?'bike':'car';
   // Start outside the map with no passed intersections.
-  return {axis,dir,road,type,p:-14,passed:0,crossing:false,stopped:false,color:carColors[Math.floor(appearance*carColors.length)]};
+  return {axis,dir,road,type,p:-14,passed:0,crossing:false,stopped:false,stoppedFor:0,color:carColors[Math.floor(appearance*carColors.length)]};
 // End vehicle creation.
 }
 // Identify a lane by its travel axis, direction, and road index.
@@ -459,6 +462,8 @@ function step(dt){
     const next=Math.max(car.p,Math.min(car.p+speed*dt,limit));
     // Count cars as stopped when they advance less than a quarter of normal speed.
     car.stopped=next-car.p<speed*dt*.25;
+    // Track how long this vehicle has been waiting without moving freely.
+    car.stoppedFor=car.stopped?car.stoppedFor+dt:0;
     // Store the position for drawing and later cars' spacing checks.
     car.p=next;
     // Count the stopped car against its next intersection when it has one.
@@ -506,16 +511,26 @@ function step(dt){
 // End this simulation step.
 }
 // Rendering | Draw the cached city first, then signals and vehicles.
-// Draw a car sprite using its lane, direction, and current progress.
-function drawCar(c,preview=false){
+// Convert a vehicle's lane and progress into a position on the map.
+function vehiclePosition(c){
   // Decode the numeric travel axis as horizontal or vertical.
   const horizontal=c.axis===0;
   // Mirror route progress for cars moving left or up.
   const p=c.dir===1?c.p:(horizontal?W:H)-c.p;
   // Offset the car from the centerline into the lane for its direction.
   const across=(horizontal?ys:xs)[c.road]+c.dir*(horizontal?LANE:-LANE);
-  // Save the canvas transform and move its origin to the car.
-  ctx.save();ctx.translate(horizontal?p:across,horizontal?across:p);
+  // Return map coordinates in the same coordinate space as the canvas.
+  return {x:horizontal?p:across,y:horizontal?across:p};
+// End vehicle placement.
+}
+// Draw a sprite using the vehicle's position and heading.
+function drawCar(c,preview=false){
+  // Locate the vehicle center within the map.
+  const {x,y}=vehiclePosition(c);
+  // Decode the travel axis for the sprite rotation.
+  const horizontal=c.axis===0;
+  // Save the canvas transform and move its origin to the vehicle.
+  ctx.save();ctx.translate(x,y);
   // Rotate the sprite so its nose points along the direction of travel.
   ctx.rotate(horizontal?(c.dir===1?0:Math.PI):c.dir*Math.PI/2);
   // Size the sprite and its details for the current vehicle type.
@@ -628,6 +643,8 @@ function setOverlay(label,title,copy,action){
   $('overlay').hidden=false;$('lights').inert=true;$('pause').hidden=true;
   // Cut horn output during breaks, transitions, and results.
   if(hornOutput)hornOutput.gain.value=0;
+  // Hide any driver chatter behind the shared game overlay.
+  speakingVehicle=null;$('driverLine').hidden=true;
   // Focus the overlay action for keyboard users.
   $('action').focus();
 // End overlay setup.
@@ -646,6 +663,8 @@ function start(reset){
   }
   // Reset the current wave timers, risk, and traffic lists.
   elapsed=0;spawnTimer=.25;risk=0;waiting=0;cars=[];boundary=[];
+  // Clear any driver reaction and restart its timing for the new district.
+  speakingVehicle=null;nextDriverLine=0;$('driverLine').hidden=true;
   // Enter running mode and build the current district.
   mode='running';buildGrid();
   // Restore interactive controls and dismiss the overlay.
@@ -683,6 +702,61 @@ function finish(win){
     // Report vehicles cleared and waves reached, then offer another attempt.
     'You cleared '+cleared+' '+(cleared===1?'vehicle':'vehicles')+' and reached wave '+(stage+1)+' of '+stages.length+'.','Play again');
 // End the finish operation.
+}
+// Driver chatter | Brief speech bubbles from vehicles that have been waiting.
+// Rotate through delayed-driver reactions so several lines appear over a shift.
+const driverLines=[
+  // Open with the driver reporting a delay.
+  'Sorry, in traffic. Be there in 10!',
+  // Give another driver a short impatient reaction.
+  'Hurry up!',
+  // Add a reaction to a stubborn signal.
+  'Is this light ever changing?',
+  // Include another update from a driver running late.
+  'Still at the light!',
+  // Add a reminder of what the player controls.
+  'Come on, green!'
+// End the driver's dialogue list.
+];
+// Track the speaker, the next allowed bubble time, and the next line.
+let speakingVehicle=null, nextDriverLine=0, driverLineIndex=0;
+// Update the speech bubble when a stopped vehicle has waited long enough.
+function updateDriverLine(){
+  // Leave the briefing, breaks, transitions, and results clear.
+  if(mode!=='running')return;
+  // Read the single bubble reused across the whole shift.
+  const bubble=$('driverLine');
+  // Hide chatter as soon as its driver moves or the reading time expires.
+  if(speakingVehicle&&(!speakingVehicle.stopped||elapsed>=nextDriverLine-1.4)){
+    // Release the previous speaker and hide the bubble.
+    speakingVehicle=null;bubble.hidden=true;
+  // End the expiry check.
+  }
+  // Wait briefly between bubbles so the map stays easy to read.
+  if(!speakingVehicle&&elapsed>=nextDriverLine){
+    // Select vehicles stopped for at least a second and a half within the map.
+    const queued=cars.filter(c=>c.stoppedFor>=1.5&&c.p>=0&&c.p<=(c.axis===0?W:H));
+    // Skip the bubble until a vehicle has waited long enough.
+    if(!queued.length)return;
+    // Cycle through eligible vehicles and dialogue rather than reusing the first driver.
+    speakingVehicle=queued[driverLineIndex%queued.length];
+    // Display the next reaction and advance the dialogue index.
+    bubble.textContent=driverLines[driverLineIndex++%driverLines.length];
+    // Reserve three seconds to read this line and a short gap before the next one.
+    nextDriverLine=elapsed+4.4;bubble.hidden=false;
+  // End speaker selection.
+  }
+  // Keep the bubble anchored to its speaker if it is still visible.
+  if(speakingVehicle){
+    // Use the exact center where the sprite is drawn.
+    const {x,y}=vehiclePosition(speakingVehicle);
+    // Convert canvas coordinates to percentages that scale with the board.
+    bubble.style.setProperty('--speaker-x',x/W*100+'%');bubble.style.setProperty('--speaker-y',y/H*100+'%');
+    // Place the bubble below vehicles near the top to avoid clipping the text.
+    bubble.classList.toggle('below',y<H*.32);
+  // End bubble positioning.
+  }
+// End driver chatter updates.
 }
 // Horns | Synthesize short sounds in the browser without loading audio files.
 // Track the audio device and shared output gain.
@@ -793,8 +867,8 @@ function playHorn(vehicle,pitch,now,intensity){
   tone.connect(envelope);
   // Use stereo positioning when the browser supports a panner.
   const panner=hornContext.createStereoPanner?.();
-  // Use the vehicle's travel position or vertical road center as its horizontal location.
-  const x=vehicle.axis===0?(vehicle.dir===1?vehicle.p:W-vehicle.p):xs[vehicle.road];
+  // Use the same horizontal map coordinate as the visible vehicle sprite.
+  const {x}=vehiclePosition(vehicle);
   // Route the horn to the shared output, with left/right placement when supported.
   if(panner){
     // Limit the pan to keep vehicles audible on both sides.
@@ -854,6 +928,8 @@ function frame(now){
   const dt=Math.min(.05,(now-(last||now))/1000);last=now;
   // Advance traffic only while the current shift is actively running.
   if(mode==='running')step(dt);
+  // Update the driver's speech bubble after traffic has moved.
+  updateDriverLine();
   // Schedule horns from the latest queue and gridlock values.
   updateHorns();
   // Refresh the dashboard, draw the scene, and schedule the next frame.
