@@ -96,16 +96,16 @@ const stages = [
   { name:'Central Station', size:3, season:seasons.autumn, length:40, pace:.64 },
   // Open a larger district with a higher volume of dry-road traffic.
   { name:'Metro Core', size:5, season:seasons.summer, length:45, pace:.47 },
-  // Tighten the grid while introducing ice and longer signal clearances.
-  { name:'Riverside', size:4, season:seasons.winter, length:45, pace:.56 },
+  // Introduce light snowfall and icy roads on a tighter grid.
+  { name:'Riverside', size:4, season:seasons.winter, length:45, pace:.56, snow:{ label:'Light snow', count:52, wind:12 } },
   // Expand onto wet roads and increase the number of arrivals.
   { name:'Harborfront', size:6, season:seasons.spring, length:45, pace:.39 },
   // Compress traffic onto a smaller autumn grid.
   { name:'University Quarter', size:4, season:seasons.autumn, length:45, pace:.40 },
   // Reach the largest grid while traffic returns to full speed.
   { name:'Innovation District', size:7, season:seasons.summer, length:45, pace:.30 },
-  // Return to a smaller grid with icy roads and a longer timer.
-  { name:'Airport Exchange', size:5, season:seasons.winter, length:50, pace:.43 },
+  // Bring heavier, windier snow to the airport district.
+  { name:'Airport Exchange', size:5, season:seasons.winter, length:50, pace:.43, snow:{ label:'Heavy snow', count:112, wind:33 } },
   // Combine a mid-sized grid with heavy autumn traffic for the finale.
   { name:'Grand Junction', size:6, season:seasons.autumn, length:50, pace:.30 }
 // End the wave configuration.
@@ -195,8 +195,8 @@ function building(x,y,w,h,seed){
   polygon(bg,[[x,y+h],[x+w,y+h],[x+w+rise,y+h+rise],[x+rise,y+h+rise]],face);
   // Draw the side wall to the right of the roof.
   polygon(bg,[[x+w,y],[x+w+rise,y+rise],[x+w+rise,y+h+rise],[x+w,y+h]],side);
-  // Fill the rectangular roof.
-  bg.fillStyle=roof;bg.fillRect(x,y,w,h);
+  // Paint the roof, using a pale snow cap in snowy districts.
+  bg.fillStyle=stages[stage].snow?'#b1c4c9':roof;bg.fillRect(x,y,w,h);
   // Outline the roof with a subtle inset border.
   bg.strokeStyle='#d1e2c627';bg.strokeRect(x+2,y+2,w-4,h-4);
   // Add a small rooftop fixture whose size follows the building.
@@ -209,6 +209,8 @@ function building(x,y,w,h,seed){
 function paintCity(){
   // Fill the cached canvas with the current season's ground color.
   bg.fillStyle=stages[stage].season.ground;bg.fillRect(0,0,W,H);
+  // Use the wave's snowfall settings when decorating the blocks below.
+  const snow=stages[stage].snow;
   // Include the map boundaries alongside road centers so edge blocks can be drawn.
   const edgesX=[-ROAD/2,...xs,W+ROAD/2], edgesY=[-ROAD/2,...ys,H+ROAD/2];
   // Walk the horizontal bands between neighboring road centers.
@@ -225,8 +227,8 @@ function paintCity(){
       const seed=row*9+col+20, park=random(seed,5)<.25;
       // Draw the outer block surface using the park or building color.
       bg.fillStyle=park?'#435d4a':'#58645b';bg.fillRect(x,y,w,h);
-      // Fill the interior with greenery or a building-lot color.
-      bg.fillStyle=park?'#2e4b3b':'#3e5149';bg.fillRect(x+3,y+3,w-6,h-6);
+      // Cover park lawns and lots with snow when the current district calls for it.
+      bg.fillStyle=snow?(park?'#bfd2d5':'#859ca6'):(park?'#2e4b3b':'#3e5149');bg.fillRect(x+3,y+3,w-6,h-6);
       // Decorate park blocks with paths and trees.
       if(park){
         // Draw two crossing paths within the park.
@@ -334,6 +336,8 @@ function buildGrid(){
   }));
   // Repaint the static map with the new road geometry.
   paintCity();
+  // Match falling snow to the map that was just built, even between waves.
+  snowflakes=makeSnowflakes(stages[stage].snow);
   // Display the current wave's district name.
   $('district').textContent=stages[stage].name;
   // Display the grid dimensions beside the district name.
@@ -503,12 +507,50 @@ function step(dt){
     // Read the next wave's district, grid size, and road conditions.
     const next=stages[stage];
     // Preview the next district's grid and seasonal speed before traffic starts.
-    const briefing=next.size+' × '+next.size+' grid. '+seasonSummary(next.season)+'.';
+    const briefing=next.size+' × '+next.size+' grid. '+seasonSummary(next.season,next.snow)+'.';
     // Open the transition overlay and carry the score forward.
     setOverlay('District change',next.name,cleared+' vehicles cleared so far. '+briefing,'Next wave');
   // End the wave completion check.
   }
 // End this simulation step.
+}
+// Snow | Build decorative flakes from a separate, deterministic source.
+let snowflakes=[];
+// Respect reduced-motion preferences while keeping snow visible on the map.
+const reducedSnowMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+// Give each flake an initial position, radius, fall speed, and sideways drift.
+function makeSnowflakes(snow){
+  // Clear old flakes whenever a district has no snowfall.
+  if(!snow)return [];
+  // Seed the flakes separately from gameplay so snowfall never affects vehicle arrivals.
+  return Array.from({length:snow.count},(_,i)=>({
+    // Spread the flakes over the whole map at the start of the wave.
+    x:random(i,51)*W,y:random(i,52)*H,
+    // Vary size and speed so the snowfall has depth.
+    radius:.8+random(i,53)*1.5, fall:22+random(i,54)*36,
+    // Let the current district's wind determine horizontal movement.
+    drift:snow.wind*(.65+random(i,55)*.7)
+  // Finish defining the flake.
+  }));
+// End snow setup.
+}
+// Paint snowfall over the canvas while signal buttons remain above it.
+function drawSnow(){
+  // Use simulation time so the flakes freeze when gameplay is paused.
+  const time=reducedSnowMotion?.matches?0:elapsed;
+  // Use translucent snow so cars and road markings remain legible.
+  ctx.fillStyle='#effaffb0';
+  // Draw flakes using wraparound so they re-enter from the top and left.
+  for(const flake of snowflakes){
+    // Start a fresh path so each flake remains a separate circle.
+    ctx.beginPath();
+    // Position the drifting flake in the current frame.
+    ctx.arc((flake.x+flake.drift*time)%W,(flake.y+flake.fall*time)%H,flake.radius,0,Math.PI*2);
+    // Fill the circle with the shared translucent color.
+    ctx.fill();
+  // End the flake drawing loop.
+  }
+// End snowfall rendering.
 }
 // Rendering | Draw the cached city first, then signals and vehicles.
 // Convert a vehicle's lane and progress into a position on the map.
@@ -591,15 +633,19 @@ function draw(){
   }
   // Paint each active simulation car in its current lane.
   for(const c of cars)drawCar(c);
+  // Add falling snow only for districts with snowfall.
+  if(snowflakes.length)drawSnow();
 // End frame rendering.
 }
 // Dashboard | Present the same simulation state visually and accessibly.
 // Format the weather and speed modifier for the dashboard and district briefing.
-function seasonSummary(season){
+function seasonSummary(season,snow){
   // Present the multiplier as a percentage of dry-road speed.
   const speed=season.speed===1?'Full speed':Math.round(season.speed*100)+'% of normal speed';
-  // Keep the season, surface condition, and speed together.
-  return season.name+' · '+season.weather+' · '+speed;
+  // Include snowfall when the wave has it and keep the ice warning visible.
+  const weather=snow?snow.label+' / icy roads':season.weather;
+  // Keep the season, weather, and speed together.
+  return season.name+' · '+weather+' · '+speed;
 // End the weather label formatter.
 }
 // Copy the simulation's current statistics into the dashboard.
@@ -615,7 +661,7 @@ function updateHud(){
   // Format the timer as minutes and two-digit seconds.
   $('timer').textContent=Math.floor(time/60)+':'+String(time%60).padStart(2,'0');
   // Show the current district's season, including its speed multiplier.
-  $('conditions').textContent=seasonSummary(stages[stage].season);
+  $('conditions').textContent=seasonSummary(stages[stage].season,stages[stage].snow);
   // Show the best score for the current shift's difficulty.
   $('best').textContent=difficulties[difficulty].name+' best · '+bestScores[difficulty]+' cleared';
   // Round the risk level down to a whole percentage for display.
