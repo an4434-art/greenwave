@@ -33,7 +33,7 @@
 <!-- Provide placeholders for the current district and intersection grid size. --><div class="maphead"><strong id="district">Old Town</strong><span class="mono" id="mapSize">2 × 2 GRID</span></div>
 <!-- Layer accessible signals above a decorative canvas with fixed drawing coordinates. --><div class="map" id="map"><canvas id="city" width="820" height="570" aria-hidden="true"></canvas><div class="lights" id="lights"></div>
 <!-- Show the briefing overlay that the script also reuses for pauses and results. --><div class="overlay" id="overlay"><div class="dialog"><div class="eyebrow" id="dialogLabel">Shift briefing</div><h2 id="dialogTitle">Traffic control</h2><p id="dialogText">Switch the lights to clear queues. The city expands as your shift goes on.</p><button class="primary" id="action">Start shift</button></div></div></div>
-<!-- Explain the signal and queue colors and advertise the pause shortcut. --><div class="mapfoot mono"><div class="legend"><span><i class="swatch"></i>Green direction</span><span><i class="swatch wait"></i>Waiting cars</span></div><span>SPACE · PAUSE</span></div>
+<!-- Explain the signal and queue colors and advertise the pause shortcut. --><div class="mapfoot mono"><div class="legend"><span><i class="swatch"></i>Green direction</span><span><i class="swatch wait"></i>Waiting vehicles</span></div><span>SPACE · PAUSE</span></div>
 <!-- Close the city map region. --></section>
 <!-- Open the complementary traffic dashboard. --><aside class="side" aria-label="Traffic dashboard">
 <!-- Provide live fields for the wave, scores, queue count, and remaining time. --><section class="card pane"><h2>Shift overview</h2><div class="stats"><div><div class="label">Wave</div><div class="num" id="wave">1/4</div></div><div><div class="label">Cleared</div><div class="num" id="cleared">0</div></div><div><div class="label">Waiting</div><div class="num" id="waiting">0</div></div><div><div class="label">Time left</div><div class="num" id="timer">0:30</div></div></div><p class="hint" id="best">Best shift · 0 cleared</p></section>
@@ -52,8 +52,18 @@ const $ = id => document.getElementById(id);
 const canvas = $('city');
 // Get the visible canvas's two-dimensional drawing context.
 const ctx = canvas.getContext('2d');
-// Set world dimensions, road width, lane offset, and car speed in pixels and seconds.
-const W = 820, H = 570, ROAD = 40, LANE = 9, SPEED = 89;
+// Set world dimensions, road width, and lane offset in pixels.
+const W = 820, H = 570, ROAD = 40, LANE = 9;
+// Define sprite dimensions in pixels and travel speeds in pixels per second.
+const vehicles = {
+  // Cars make up most of the traffic.
+  car: { length:16, width:8, speed:89 },
+  // Trucks need more lane space and take longer to cross.
+  truck: { length:26, width:11, speed:72 },
+  // Bikes fit in shorter gaps and clear intersections faster.
+  bike: { length:12, width:5, speed:104 }
+// End the vehicle specifications.
+};
 // Define each wave's district, grid size, duration, and average arrival interval.
 const stages = [
   // Start with four intersections and the slowest arrivals.
@@ -258,8 +268,8 @@ function buildGrid(){
     button.addEventListener('click',()=>{
       // Ignore clicks while the shift is stopped or the light is already changing.
       if(mode!=='running'||signal.hold>0)return;
-      // Flip the green direction and hold both approaches for 0.65 seconds.
-      signal.phase=1-signal.phase;signal.hold=.65;updateSignal(signal);
+      // Flip the green direction and hold both approaches for 0.95 seconds to clear trucks.
+      signal.phase=1-signal.phase;signal.hold=.95;updateSignal(signal);
     // End the signal click handler.
     });
     // Place the button above the canvas and initialize its displayed state.
@@ -299,26 +309,40 @@ function makeCar(){
   const axis=Math.random()<.5?0:1,dir=Math.random()<.5?1:-1;
   // Pick a road from the current grid.
   const road=Math.floor(Math.random()*xs.length);
-  // Start just outside the map with no passed intersections and a random paint color.
-  return {axis,dir,road,p:-12,passed:0,crossing:false,stopped:false,color:carColors[Math.floor(Math.random()*carColors.length)]};
+  // Use a single random sample for both vehicle type and paint.
+  const appearance=Math.random();
+  // Keep cars most common, with 17% trucks and 15% bikes.
+  const type=appearance<.17?'truck':appearance<.32?'bike':'car';
+  // Start outside the map with no passed intersections.
+  return {axis,dir,road,type,p:-14,passed:0,crossing:false,stopped:false,color:carColors[Math.floor(appearance*carColors.length)]};
 // End vehicle creation.
 }
 // Identify a lane by its travel axis, direction, and road index.
 function laneKey(c){return c.axis+':'+c.dir+':'+c.road;}
-// Move waiting cars onto the map when their lane entrances have space.
+// Calculate center-to-center spacing from both vehicle lengths and a three-pixel bumper gap.
+function vehicleGap(a,b){return (vehicles[a.type].length+vehicles[b.type].length)/2+3;}
+// Move waiting vehicles onto the map when their lane entrances have space.
 function admitCars(){
   // Use a map to track the nearest car to each lane entrance.
   const tails=new Map();
-  // Keep the smallest travel distance seen in each lane.
-  for(const c of cars){const key=laneKey(c);tails.set(key,Math.min(tails.get(key)??Infinity,c.p));}
+  // Keep the vehicle closest to the entrance in each lane.
+  for(const c of cars){
+    // Identify the lane by axis, direction, and road number.
+    const key=laneKey(c);
+    // Retain the whole vehicle so its length is available for spacing.
+    if(!tails.has(key)||c.p<tails.get(key).p)tails.set(key,c);
+  // End the search for lane tails.
+  }
   // Filter the off-map queue while admitting cars to the simulation.
   boundary=boundary.filter(c=>{
     // Identify the waiting car's entry lane.
     const key=laneKey(c);
-    // Keep the car queued if the lane tail is still close to the entrance.
-    if((tails.get(key)??Infinity)<8)return true;
-    // Reserve the entry space, add the car to the active list, and remove it from the queue.
-    tails.set(key,c.p);cars.push(c);return false;
+    // Find the nearest vehicle in this entry lane.
+    const tail=tails.get(key);
+    // Leave a small bumper gap before admitting another vehicle.
+    if(tail&&tail.p-c.p<vehicleGap(c,tail))return true;
+    // Reserve the entry space, add the vehicle to the active list, and remove it from the queue.
+    tails.set(key,c);cars.push(c);return false;
   // Finish filtering the entry queue.
   });
 // End entry admission.
@@ -360,30 +384,34 @@ function step(dt){
     const s=axis===0?signals[road]?.[index]:signals[index]?.[road];
     // Measure distance along the route to the next intersection center.
     const center=s?(dir===1?positions[index]:end-positions[index]):Infinity;
-    // Leave 19 pixels behind the preceding car when there is one.
-    let limit=lead?lead.p-19:Infinity;
+    // Read the vehicle's length and travel speed.
+    const {length,speed}=vehicles[car.type];
+    // Place the stop line and clearance point just beyond the intersection edges.
+    const clearance=ROAD/2+length/2-2;
+    // Leave room for both vehicles and the gap between their bumpers.
+    let limit=lead?lead.p-vehicleGap(car,lead):Infinity;
     // Apply the stop line only to cars that have not committed to a crossing.
     if(s&&!car.crossing){
       // Allow entry only on the matching green phase after the clearance timer expires.
       const green=s.phase===axis&&s.hold===0;
       // Require room on the far side of the intersection before letting a car enter.
-      const room=limit>=center+27;
+      const room=limit>=center+clearance+1;
       // Cap movement at the stop line if the signal or traffic blocks entry.
-      if(!green||!room)limit=Math.min(limit,center-26);
+      if(!green||!room)limit=Math.min(limit,center-clearance);
       // Mark the car as crossing once this step would take it beyond the stop line.
-      else if(car.p+SPEED*dt>center-26)car.crossing=true;
+      else if(car.p+speed*dt>center-clearance)car.crossing=true;
     // End the intersection entry check.
     }
     // Limit forward movement to the speed and spacing rules without moving backward.
-    const next=Math.max(car.p,Math.min(car.p+SPEED*dt,limit));
+    const next=Math.max(car.p,Math.min(car.p+speed*dt,limit));
     // Count cars as stopped when they advance less than a quarter of normal speed.
-    car.stopped=next-car.p<SPEED*dt*.25;
+    car.stopped=next-car.p<speed*dt*.25;
     // Store the position for drawing and later cars' spacing checks.
     car.p=next;
     // Count the stopped car against its next intersection when it has one.
     if(s&&car.stopped)s.queue++;
-    // Release the crossing state once the car clears the center by 26 pixels.
-    if(car.crossing&&car.p>=center+26){car.crossing=false;car.passed++;}
+    // Release the crossing state once the rear of the vehicle clears the junction.
+    if(car.crossing&&car.p>=center+clearance){car.crossing=false;car.passed++;}
     // Make this car the spacing reference for the next car in the lane.
     leaders.set(key,car);
   // End the per-car simulation loop.
@@ -417,7 +445,7 @@ function step(dt){
     // Open the expansion overlay and display the upcoming district name.
     setOverlay('District expansion',stages[stage].name,
       // Show the score so far and the next district's intersection count.
-      cleared+' cars cleared so far. The next wave brings '+stages[stage].size**2+' intersections.','Next wave');
+      cleared+' vehicles cleared so far. The next wave brings '+stages[stage].size**2+' intersections.','Next wave');
   // End the wave completion check.
   }
 // End this simulation step.
@@ -435,16 +463,36 @@ function drawCar(c,preview=false){
   ctx.save();ctx.translate(horizontal?p:across,horizontal?across:p);
   // Rotate the sprite so its nose points along the direction of travel.
   ctx.rotate(horizontal?(c.dir===1?0:Math.PI):c.dir*Math.PI/2);
+  // Size the sprite and its details for the current vehicle type.
+  const {length,width}=vehicles[c.type];
+  // Use half-dimensions because the drawing origin is the vehicle center.
+  const nose=length/2, halfWidth=width/2;
   // Paint a slightly offset shadow beneath the sprite.
-  ctx.fillStyle='#0d171dcc';ctx.fillRect(-7,-3,17,9);
+  ctx.fillStyle='#0d171dcc';ctx.fillRect(1-nose,1-halfWidth,length,width);
   // Highlight stopped cars in coral during the active simulation.
   ctx.fillStyle=c.stopped&&!preview?'#ff937e':c.color;
-  // Draw the rounded body around the car's center.
-  ctx.beginPath();ctx.roundRect(-8,-4,16,8,2);ctx.fill();
-  // Add the darker windshield near the front.
-  ctx.fillStyle='#253c48';ctx.fillRect(0,-3,3,6);
-  // Paint two headlights along the nose.
-  ctx.fillStyle='#fff2bd';ctx.fillRect(6,-3,2,2);ctx.fillRect(6,1,2,2);
+  // Save the current body color for the bike's rider.
+  const bodyColor=ctx.fillStyle;
+  // Draw bikes with visible wheels and a narrow frame.
+  if(c.type==='bike'){
+    // Paint a dark wheel at either end of the frame.
+    ctx.fillStyle='#10191d';ctx.fillRect(-nose,-2,3,4);ctx.fillRect(nose-3,-2,3,4);
+    // Paint the frame and rider in the vehicle's current color.
+    ctx.fillStyle=bodyColor;ctx.fillRect(-nose+2,-1,length-4,2);ctx.fillRect(-2,-halfWidth,4,width);
+    // Add a pale handlebar across the front wheel.
+    ctx.fillStyle='#d4e7e8';ctx.fillRect(2,-3,1,6);
+  // Draw both road vehicles with rounded bodies and paired headlights.
+  }else{
+    // Paint the full body around the center of the sprite.
+    ctx.beginPath();ctx.roundRect(-nose,-halfWidth,length,width,2);ctx.fill();
+    // Mark the back of the truck cab so the cargo box reads separately.
+    if(c.type==='truck'){ctx.fillStyle='#18282f';ctx.fillRect(3,-halfWidth,2,width);}
+    // Add a windshield over the front of the cab.
+    ctx.fillStyle='#253c48';ctx.fillRect(nose-7,1-halfWidth,3,width-2);
+    // Paint two headlights along the front bumper.
+    ctx.fillStyle='#fff2bd';ctx.fillRect(nose-2,1-halfWidth,2,2);ctx.fillRect(nose-2,halfWidth-3,2,2);
+  // End vehicle-specific sprite drawing.
+  }
   // Restore the original canvas transform for the next object.
   ctx.restore();
 // End the vehicle renderer.
@@ -468,7 +516,7 @@ function draw(){
   // Add decorative traffic to the briefing screen before the simulation begins.
   if(mode==='ready'){
     // Distribute preview cars across roads with stable positions and assorted colors.
-    for(let i=0;i<16;i++)drawCar({axis:i%2,road:Math.floor(i/2)%2,dir:i%4<2?1:-1,p:32+random(i,4)*480,color:carColors[i%5]},true);
+    for(let i=0;i<16;i++)drawCar({axis:i%2,road:Math.floor(i/2)%2,type:i%5===0?'truck':i%4===0?'bike':'car',dir:i%4<2?1:-1,p:32+random(i,4)*480,color:carColors[i%5]},true);
   // End the briefing-only drawing pass.
   }
   // Paint each active simulation car in its current lane.
@@ -480,7 +528,7 @@ function draw(){
 function updateHud(){
   // Display the one-based wave number and the total wave count.
   $('wave').textContent=(stage+1)+'/'+stages.length;
-  // Display the total cars cleared across this shift.
+  // Display the total vehicles cleared across this shift.
   $('cleared').textContent=cleared;
   // Display the number of cars currently waiting.
   $('waiting').textContent=waiting;
@@ -553,8 +601,8 @@ function finish(win){
   try{localStorage.setItem('greenwave-best',best);}catch{}
   // Select the result heading based on whether the player won.
   setOverlay(win?'Shift complete':'Shift ended',win?'City still moving':'Gridlock',
-    // Report cars cleared and waves reached, then offer another attempt.
-    'You cleared '+cleared+' '+(cleared===1?'car':'cars')+' and reached wave '+(stage+1)+' of '+stages.length+'.','Play again');
+    // Report vehicles cleared and waves reached, then offer another attempt.
+    'You cleared '+cleared+' '+(cleared===1?'vehicle':'vehicles')+' and reached wave '+(stage+1)+' of '+stages.length+'.','Play again');
 // End the finish operation.
 }
 // Input and animation | Bind player controls and run the update loop.
