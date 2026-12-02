@@ -36,9 +36,9 @@
 <!-- Explain the signal and queue colors and advertise the pause shortcut. --><div class="mapfoot mono"><div class="legend"><span><i class="swatch"></i>Green direction</span><span><i class="swatch wait"></i>Waiting vehicles</span></div><span>SPACE · PAUSE</span></div>
 <!-- Close the city map region. --></section>
 <!-- Open the complementary traffic dashboard. --><aside class="side" aria-label="Traffic dashboard">
-<!-- Provide live fields for the wave, scores, queue count, and remaining time. --><section class="card pane"><h2>Shift overview</h2><div class="stats"><div><div class="label">Wave</div><div class="num" id="wave">1/4</div></div><div><div class="label">Cleared</div><div class="num" id="cleared">0</div></div><div><div class="label">Waiting</div><div class="num" id="waiting">0</div></div><div><div class="label">Time left</div><div class="num" id="timer">0:30</div></div></div><p class="hint" id="best">Best shift · 0 cleared</p></section>
+<!-- Provide live fields for the wave, scores, queue count, and remaining time. --><section class="card pane"><h2>Shift overview</h2><div class="stats"><div><div class="label">Wave</div><div class="num" id="wave">1/10</div></div><div><div class="label">Cleared</div><div class="num" id="cleared">0</div></div><div><div class="label">Waiting</div><div class="num" id="waiting">0</div></div><div><div class="label">Time left</div><div class="num" id="timer">0:30</div></div></div><p class="hint" id="best">Best shift · 0 cleared</p></section>
 <!-- Expose gridlock risk as both a colored bar and an accessible numeric meter. --><section class="card pane"><div class="meterHead"><h2>Gridlock risk</h2><span class="mono" id="riskText">0%</span></div><div class="track" role="meter" aria-label="Gridlock risk" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="meter"><div class="fill" id="riskBar"></div></div><p class="hint">Long queues raise risk. Clear them before it reaches 100%.</p></section>
-<!-- Explain how to switch signals, coordinate a route, and finish the shift. --><section class="card pane instructions"><h2>How to play</h2><div class="help"><div class="tip"><b>↔</b><span>Click or tap a signal to swap between east–west and north–south green.</span></div><div class="tip"><b>↳</b><span>Give neighboring lights the same green direction to move a line of cars through.</span></div><div class="tip"><b>+</b><span>Survive four waves as the grid grows from 4 to 25 intersections.</span></div></div></section>
+<!-- Explain how to switch signals, coordinate a route, and finish the shift. --><section class="card pane instructions"><h2>How to play</h2><div class="help"><div class="tip"><b>↔</b><span>Click or tap a signal to swap between east–west and north–south green.</span></div><div class="tip"><b>↳</b><span>Give neighboring lights the same green direction to move a line of cars through.</span></div><div class="tip"><b>+</b><span>Survive ten waves as the grid grows from 4 to 49 intersections.</span></div></div></section>
 <!-- Close the dashboard. --></aside>
 <!-- Close the map and dashboard layout. --></div>
 <!-- Close the main landmark. --></main>
@@ -72,8 +72,20 @@ const stages = [
   { name:'Market District', size:3, length:35, pace:.69 },
   // Grow to sixteen intersections for the third wave.
   { name:'Central Station', size:4, length:40, pace:.53 },
-  // Finish on twenty-five intersections with the fastest arrivals.
-  { name:'Metro Core', size:5, length:45, pace:.42 }
+  // Add a fifth row and column at the end of the opening four waves.
+  { name:'Metro Core', size:5, length:45, pace:.42 },
+  // Expand to 36 intersections for the first new district.
+  { name:'Riverside', size:6, length:45, pace:.39 },
+  // Give players another 6-by-6 district with heavier traffic.
+  { name:'Harborfront', size:6, length:45, pace:.36 },
+  // Reach the full 49-intersection grid.
+  { name:'University Quarter', size:7, length:45, pace:.34 },
+  // Raise arrival frequency across the full-size grid.
+  { name:'Innovation District', size:7, length:45, pace:.31 },
+  // Introduce a longer wave with more frequent arrivals.
+  { name:'Airport Exchange', size:7, length:50, pace:.28 },
+  // Save the busiest traffic for the final wave.
+  { name:'Grand Junction', size:7, length:50, pace:.25 }
 // End the wave configuration.
 ];
 // Define building palettes in roof, front, and side color order.
@@ -442,10 +454,12 @@ function step(dt){
     if(stage===stages.length-1){finish(true);return;}
     // Select the next district and freeze traffic at the wave transition.
     stage++;mode='between';
-    // Open the expansion overlay and display the upcoming district name.
-    setOverlay('District expansion',stages[stage].name,
-      // Show the score so far and the next district's intersection count.
-      cleared+' vehicles cleared so far. The next wave brings '+stages[stage].size**2+' intersections.','Next wave');
+    // Read the next grid size so the overlay only announces expansion when it happens.
+    const next=stages[stage];
+    // Describe the next wave's larger grid or faster arrivals.
+    const change=next.size>config.size?'The next wave brings '+next.size**2+' intersections.':'Expect heavier traffic in the next district.';
+    // Open the transition overlay and carry the score forward.
+    setOverlay('District change',next.name,cleared+' vehicles cleared so far. '+change,'Next wave');
   // End the wave completion check.
   }
 // End this simulation step.
