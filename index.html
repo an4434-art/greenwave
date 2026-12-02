@@ -21,7 +21,7 @@
 .side{display:grid;gap:12px}.pane{padding:15px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:15px}.num{font:750 29px ui-monospace,monospace;letter-spacing:-.06em;margin-top:3px}.stats .label{font-size:11px}.meterHead{display:flex;justify-content:space-between;align-items:center;gap:10px}.track{height:7px;background:#25363e;border-radius:8px;overflow:hidden;margin:10px 0 6px}.fill{height:100%;width:0;background:var(--green);transition:width .2s,background .2s}.hint{color:var(--muted);font-size:13px;line-height:1.5;margin:9px 0 0}.help{display:grid;gap:10px;margin-top:12px}.tip{display:flex;gap:9px;align-items:start;color:#c2d0d3;font-size:14px;line-height:1.42}.tip b{color:var(--green);min-width:20px;font-family:ui-monospace,monospace}.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#09151565;padding:14px}.dialog{text-align:center;background:#111d23f5;border:1px solid #52695e;border-radius:12px;box-shadow:0 16px 55px #0007;padding:clamp(13px,3.1vw,28px);max-width:380px}.dialog h2{font-size:clamp(23px,4vw,35px);margin:4px 0;line-height:1.05}.dialog p{color:#c2d0d3;margin:10px 0 15px;line-height:1.4}.dialog .eyebrow{font-size:12px}.danger{color:var(--red)}
 /* Keep driver chatter readable while allowing clicks through to the signals. */
 .driver-line{position:absolute;pointer-events:none;left:clamp(76px,var(--speaker-x),calc(100% - 76px));top:var(--speaker-y);width:144px;padding:6px 8px;transform:translate(-50%,calc(-100% - 9px));border:1px solid #9db195;border-radius:8px;background:#edf6e4;color:#1a2b22;text-align:center;font:700 13px/1.25 system-ui,sans-serif;box-shadow:0 2px 6px #0b161a80}.driver-line::after{content:"";position:absolute;left:calc(50% - 5px);bottom:-6px;border:5px solid transparent;border-top-color:#edf6e4;border-bottom:0}.driver-line.below{transform:translate(-50%,9px)}.driver-line.below::after{top:-6px;bottom:auto;border-top:0;border-bottom:5px solid #edf6e4}
-/* Show when the horn sound toggle is off. */
+/* Show when game audio is muted. */
 #sound[aria-pressed="false"]{color:var(--muted);text-decoration:line-through}
 /* Keep the labeled difficulty selector compact and visibly focusable. */
 .difficulty{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 14px}.difficulty select{appearance:none;font:inherit;color:var(--ink);border:1px solid #52695e;border-radius:7px;padding:6px 30px 6px 9px;background:#1c2b2f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23b9fa83' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 9px center/10px}.difficulty select:focus-visible{outline:2px solid var(--green);outline-offset:2px}
@@ -33,7 +33,7 @@
 <!-- Open the visible page. --><body>
 <!-- Wrap the game in the page's main landmark. --><main class="shell">
 <!-- Display the game name and decorative municipal logo. --><header class="top"><div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>GREENWAVE</div><small>MUNICIPAL TRAFFIC CONTROL</small></header>
-<!-- Show the main heading, sound toggle, and initially hidden shift controls. --><div class="title"><div><div class="eyebrow">Traffic operations</div><h1>Keep the city moving.</h1></div><div class="controls"><button class="quiet" id="sound" aria-pressed="true">Horn sound</button><button class="quiet" id="pause" hidden>Pause</button><button class="quiet" id="restart" hidden>Restart</button></div></div>
+<!-- Show the main heading, sound toggle, and initially hidden shift controls. --><div class="title"><div><div class="eyebrow">Traffic operations</div><h1>Keep the city moving.</h1></div><div class="controls"><button class="quiet" id="sound" aria-pressed="true">Game sound</button><button class="quiet" id="pause" hidden>Pause</button><button class="quiet" id="restart" hidden>Restart</button></div></div>
 <!-- Create the layout shared by the map and dashboard. --><div class="layout">
 <!-- Open the labeled city map region. --><section class="card" aria-label="City map">
 <!-- Provide placeholders for the current district and intersection grid size. --><div class="maphead"><strong id="district">Old Town</strong><span class="mono" id="mapSize">2 × 2 GRID</span></div>
@@ -641,6 +641,8 @@ function setOverlay(label,title,copy,action){
   $('difficultyPicker').hidden=mode!=='done';
   // Show the overlay, disable signal interaction, and hide the redundant pause button.
   $('overlay').hidden=false;$('lights').inert=true;$('pause').hidden=true;
+  // Stop any current voice line during breaks, transitions, and results.
+  stopDriverVoice();
   // Cut horn output during breaks, transitions, and results.
   if(hornOutput)hornOutput.gain.value=0;
   // Hide any driver chatter behind the shared game overlay.
@@ -663,6 +665,8 @@ function start(reset){
   }
   // Reset the current wave timers, risk, and traffic lists.
   elapsed=0;spawnTimer=.25;risk=0;waiting=0;cars=[];boundary=[];
+  // Cancel old dialogue before starting traffic in a new district.
+  stopDriverVoice();
   // Clear any driver reaction and restart its timing for the new district.
   speakingVehicle=null;nextDriverLine=0;$('driverLine').hidden=true;
   // Enter running mode and build the current district.
@@ -742,6 +746,8 @@ function updateDriverLine(){
     speakingVehicle=queued[driverLineIndex%queued.length];
     // Display the next reaction and advance the dialogue index.
     bubble.textContent=driverLines[driverLineIndex++%driverLines.length];
+    // Read the same line aloud when game sound is enabled.
+    speakDriverLine(bubble.textContent,speakingVehicle);
     // Reserve three seconds to read this line and a short gap before the next one.
     nextDriverLine=elapsed+4.4;bubble.hidden=false;
   // End speaker selection.
@@ -757,6 +763,47 @@ function updateDriverLine(){
   // End bubble positioning.
   }
 // End driver chatter updates.
+}
+// Driver voices | Read the bubble aloud using the browser's English speech voice.
+// Track the game's current utterance so old end events cannot affect newer lines.
+let currentDriverVoice=null;
+// Speak a driver's current line when the browser offers speech synthesis.
+function speakDriverLine(line,vehicle){
+  // Keep the on-map text available even with audio muted or speech unsupported.
+  if(!soundEnabled||typeof speechSynthesis==='undefined'||typeof SpeechSynthesisUtterance!=='function')return;
+  // Cut off stale speech so lines from different drivers never overlap.
+  stopDriverVoice();
+  // Create a new utterance for the exact line shown on the map.
+  const voice=new SpeechSynthesisUtterance(line);
+  // Set the voice language and give the vehicle types distinct deliveries.
+  voice.lang='en-US';voice.pitch=vehicle.type==='truck'?.82:vehicle.type==='bike'?1.15:1;
+  // Let the shortest impatient lines come out a little faster.
+  voice.rate=line.length<12?1.10:1;voice.volume=.72;
+  // Remember the utterance before handing it to the browser.
+  currentDriverVoice=voice;
+  // Lower the horn mix once speech actually starts.
+  voice.onstart=()=>{if(currentDriverVoice===voice&&hornOutput)hornOutput.gain.value=.35;};
+  // Clear the utterance and restore the horn mix on completion or a speech error.
+  voice.onend=voice.onerror=()=>{
+    // Ignore events from a line that was canceled or replaced.
+    if(currentDriverVoice!==voice)return;
+    // Release the finished utterance and restore the current output level.
+    currentDriverVoice=null;syncHornOutput();
+  // End the voice event handler.
+  };
+  // Ask the browser to speak after the player has started a shift.
+  speechSynthesis.speak(voice);
+// End driver speech playback.
+}
+// Stop the current voice without replaying it when the game resumes.
+function stopDriverVoice(){
+  // Leave the browser's speech queue alone if the game has no active line.
+  if(!currentDriverVoice)return;
+  // Clear the current voice before canceling so late events are ignored.
+  currentDriverVoice=null;speechSynthesis.cancel();
+  // Restore or mute the horn mix according to the current game state.
+  syncHornOutput();
+// End speech cancellation.
 }
 // Horns | Synthesize short sounds in the browser without loading audio files.
 // Track the audio device and shared output gain.
@@ -775,16 +822,16 @@ function hornRandom(){
   return hornSeed/4294967296;
 // End audio random generation.
 }
-// Enable sound by default and restore the player's mute preference when available.
-let hornSound=true;
+// Enable horns and driver voices by default, preserving the existing mute preference.
+let soundEnabled=true;
 // Read the stored toggle without requiring browser storage.
-try{hornSound=localStorage.getItem('greenwave-horns')!=='off';}catch{}
+try{soundEnabled=localStorage.getItem('greenwave-horns')!=='off';}catch{}
 // Set the initial pressed state to match the stored sound preference.
-$('sound').setAttribute('aria-pressed',hornSound);
+$('sound').setAttribute('aria-pressed',soundEnabled);
 // Start audio only in response to a player action, as required by browser autoplay policies.
 function enableHorns(){
   // Leave play usable on browsers without Web Audio or when sound is muted.
-  if(!hornSound||typeof AudioContext!=='function')return;
+  if(!soundEnabled||typeof AudioContext!=='function')return;
   // Create the audio device and shared output the first time sound is needed.
   if(!hornContext){
     // Use one audio context for all horn bursts.
@@ -797,14 +844,20 @@ function enableHorns(){
   }
   // Resume audio after a browser interruption and tolerate a rejected autoplay request.
   if(hornContext.state!=='running')hornContext.resume().catch(()=>{});
-  // Enable the shared output only while a shift is running.
-  hornOutput.gain.value=mode==='running'?1:0;
+  // Apply the current mute and play state to the horn output.
+  syncHornOutput();
 // End audio setup.
+}
+// Set the horn mix from the shared sound preference and game state.
+function syncHornOutput(){
+  // Keep horns quiet during pauses, results, or a muted shift.
+  if(hornOutput)hornOutput.gain.value=soundEnabled&&mode==='running'?1:0;
+// End the horn mix update.
 }
 // Trigger the independent horns of vehicles currently waiting in traffic.
 function updateHorns(){
   // Skip sound outside active play or if audio is unavailable.
-  if(!hornSound||mode!=='running'||hornContext?.state!=='running')return;
+  if(!soundEnabled||mode!=='running'||hornContext?.state!=='running')return;
   // Read the audio clock for playback and the risk meter for urgency.
   const now=hornContext.currentTime, intensity=risk/100;
   // Release voice slots after their sounds have finished.
@@ -900,14 +953,16 @@ $('action').addEventListener('click',()=>{
 $('pause').addEventListener('click',pause);
 // Bind the Restart button to the full shift reset.
 $('restart').addEventListener('click',()=>start(true));
-// Toggle horn audio independently of the traffic simulation.
+// Toggle both horns and driver voices independently of the traffic simulation.
 $('sound').addEventListener('click',()=>{
   // Flip the preference and expose its new state to assistive technology.
-  hornSound=!hornSound;$('sound').setAttribute('aria-pressed',hornSound);
+  soundEnabled=!soundEnabled;$('sound').setAttribute('aria-pressed',soundEnabled);
   // Save the preference when browser storage is available.
-  try{localStorage.setItem('greenwave-horns',hornSound?'on':'off');}catch{}
-  // Unlock sound on user activation or cut the output immediately when muted.
-  if(hornSound)enableHorns();else if(hornOutput)hornOutput.gain.value=0;
+  try{localStorage.setItem('greenwave-horns',soundEnabled?'on':'off');}catch{}
+  // Unlock audio on user activation and stop any current voice when muting.
+  if(soundEnabled)enableHorns();else stopDriverVoice();
+  // Apply mute even if nobody was speaking.
+  syncHornOutput();
 // End the sound toggle handler.
 });
 // Listen for the Space shortcut at the document level.
